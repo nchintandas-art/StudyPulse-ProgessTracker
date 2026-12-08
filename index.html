@@ -1,0 +1,1689 @@
+```html
+<!DOCTYPE html>
+<html lang="en" class="dark">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <meta name="theme-color" content="#090d16" />
+  <meta name="apple-mobile-web-app-capable" content="yes" />
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
+  <meta name="apple-mobile-web-app-title" content="StudyPulse" />
+  <title>StudyPulse — Universal Timetable &amp; Mock Tracker</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <style>
+    @import url('https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap');
+    :root {
+      --bg-base: #090d16;
+      --bg-card: #111827;
+      --bg-elevated: #1e293b;
+      --accent-gold: #f59e0b;
+    }
+    body {
+      font-family: 'Inter', sans-serif;
+      background-color: var(--bg-base);
+      color: #f8fafc;
+      -webkit-tap-highlight-color: transparent;
+    }
+    .custom-scrollbar::-webkit-scrollbar { height: 6px; width: 6px; }
+    .custom-scrollbar::-webkit-scrollbar-track { background: #0f172a; }
+    .custom-scrollbar::-webkit-scrollbar-thumb { background: #334155; border-radius: 9999px; }
+    .custom-scrollbar::-webkit-scrollbar-thumb:hover { background: #475569; }
+    .gold-glow { box-shadow: 0 0 24px -6px rgba(245, 158, 11, 0.28); }
+    @keyframes pulseSoft { 0%, 100% { opacity: 1; } 50% { opacity: 0.6; } }
+    .timer-running { animation: pulseSoft 2s infinite; }
+
+    /* Print Friendly Override */
+    @media print {
+      body { background: #ffffff !important; color: #0f172a !important; }
+      header, nav, .no-print, #timer-widget, #modal-backdrop { display: none !important; }
+      .print-card { background: #ffffff !important; border: 1px solid #cbd5e1 !important; color: #0f172a !important; break-inside: avoid; }
+      .print-text-dark { color: #0f172a !important; }
+    }
+  </style>
+</head>
+<body class="min-h-screen pb-24 md:pb-12 selection:bg-amber-500/30 selection:text-amber-200">
+
+  <!-- Top Navigation Bar -->
+  <header class="sticky top-0 z-30 bg-[#090d16]/90 backdrop-blur-md border-b border-slate-800/90">
+    <div class="max-w-7xl mx-auto px-4 py-3 flex flex-wrap items-center justify-between gap-3">
+      <!-- Brand + Profile Switcher -->
+      <div class="flex items-center gap-3 min-w-0">
+        <div class="w-10 h-10 rounded-xl bg-gradient-to-br from-amber-400 to-amber-600 flex items-center justify-center text-slate-950 font-black text-lg shadow-lg shrink-0">
+          SP
+        </div>
+        <div class="min-w-0">
+          <div class="flex items-center gap-2">
+            <span class="text-sm font-extrabold tracking-tight text-white">StudyPulse</span>
+            <span class="px-1.5 py-0.5 text-[10px] font-bold uppercase tracking-wider bg-emerald-500/15 text-emerald-400 border border-emerald-500/30 rounded">100% Free &amp; Offline</span>
+          </div>
+          <div class="mt-0.5 flex items-center gap-1.5">
+            <select id="profile-switcher" onchange="switchProfile(this.value)" aria-label="Select Timetable Profile" class="bg-slate-900 border border-slate-700 hover:border-amber-500/60 text-amber-400 text-xs sm:text-sm font-bold rounded-lg px-2.5 py-1 max-w-[230px] sm:max-w-xs truncate focus:outline-none focus:ring-2 focus:ring-amber-500/50 cursor-pointer">
+            </select>
+          </div>
+        </div>
+      </div>
+
+      <!-- Primary Action Buttons -->
+      <div class="flex items-center gap-2">
+        <button id="notif-toggle-btn" onclick="toggleNotifications()" title="Enable Slot & Timer Notifications" class="px-2.5 sm:px-3 py-2 text-xs font-bold bg-slate-800 hover:bg-slate-700 text-slate-200 border border-slate-700 rounded-xl transition flex items-center gap-1.5 cursor-pointer">
+          <span id="notif-dot" class="w-2 h-2 rounded-full bg-slate-500"></span>
+          <span id="notif-btn-label" class="hidden sm:inline">Alerts Off</span>
+          <span class="sm:hidden">🔔</span>
+        </button>
+        <button onclick="openModal('import-modal')" class="px-3 py-2 text-xs font-bold bg-gradient-to-r from-amber-500 to-amber-600 hover:from-amber-400 hover:to-amber-500 text-slate-950 rounded-xl shadow-md transition flex items-center gap-1.5 cursor-pointer">
+          <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2.5" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M12 4v16m8-8H4"/></svg>
+          <span>Update / New Timetable</span>
+        </button>
+        <button onclick="openModal('install-modal')" class="px-2.5 sm:px-3 py-2 text-xs font-semibold bg-emerald-500/15 hover:bg-emerald-500/25 text-emerald-300 border border-emerald-500/40 rounded-xl transition flex items-center gap-1.5 cursor-pointer">
+          <svg class="w-4 h-4 text-emerald-400" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M4 16v1a3 3 0 003 3h10a3 3 0 003-3v-1m-4-4l-4 4m0 0l-4-4m4 4V4"/></svg>
+          <span class="hidden sm:inline">Android App</span>
+          <span class="sm:hidden">App</span>
+        </button>
+        <button onclick="window.print()" title="Print Schedule" class="hidden md:flex p-2 text-slate-400 hover:text-white bg-slate-800/80 hover:bg-slate-700 border border-slate-700 rounded-xl transition cursor-pointer">
+          <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M17 17h2a2 2 0 002-2v-4a2 2 0 00-2-2H5a2 2 0 00-2 2v4a2 2 0 002 2h2m2 4h6a2 2 0 002-2v-4a2 2 0 00-2-2H9a2 2 0 00-2 2v4a2 2 0 002 2zm8-12V5a2 2 0 00-2-2H9a2 2 0 00-2 2v4h10z"/></svg>
+        </button>
+      </div>
+    </div>
+  </header>
+
+  <!-- Live Current Slot & Notification Status Bar -->
+  <div id="live-slot-banner" class="max-w-7xl mx-auto px-4 mt-3">
+    <div class="bg-gradient-to-r from-slate-900 via-slate-900 to-amber-950/30 border border-slate-800 rounded-2xl px-4 py-2.5 flex flex-wrap items-center justify-between gap-2 text-xs">
+      <div class="flex items-center gap-2 min-w-0">
+        <span class="px-2 py-0.5 text-[10px] font-extrabold uppercase tracking-wider bg-amber-500/20 text-amber-400 border border-amber-500/30 rounded shrink-0">Live Clock</span>
+        <span id="live-clock-text" class="font-mono font-bold text-slate-200">--:--:--</span>
+        <span class="text-slate-600">|</span>
+        <span id="live-next-slot" class="text-slate-300 truncate">Checking today's schedule...</span>
+      </div>
+      <div class="flex items-center gap-2">
+        <button onclick="sendTestNotification()" class="px-2.5 py-1 text-[11px] font-bold bg-slate-800 hover:bg-slate-700 text-amber-300 border border-slate-700 rounded-lg cursor-pointer">
+          Test Alert
+        </button>
+        <button onclick="downloadStandaloneHtml()" class="px-2.5 py-1 text-[11px] font-extrabold bg-emerald-500 hover:bg-emerald-400 text-slate-950 rounded-lg cursor-pointer">
+          ⬇ Download Android App (.html)
+        </button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Toast Notification Banner -->
+  <div id="toast" class="fixed bottom-20 md:bottom-6 right-4 z-50 hidden transform transition-all duration-300 bg-slate-900 border border-amber-500/50 text-white px-4 py-3 rounded-xl shadow-2xl text-xs font-semibold flex items-center gap-2.5">
+    <span class="w-2 h-2 rounded-full bg-amber-400"></span>
+    <span id="toast-msg">Saved!</span>
+  </div>
+
+  <!-- Main Workspace -->
+  <main class="max-w-7xl mx-auto px-4 mt-5 space-y-6">
+
+    <!-- Top KPI Strip + Built-in Exam Countdown Timer -->
+    <div class="grid grid-cols-1 lg:grid-cols-12 gap-4">
+      <!-- 4 Stat Cards -->
+      <div class="lg:col-span-8 grid grid-cols-2 sm:grid-cols-4 gap-3">
+        <div class="bg-slate-900/90 border border-slate-800 rounded-2xl p-4 flex flex-col justify-between">
+          <div class="flex items-center justify-between text-[11px] font-bold uppercase tracking-wider text-slate-400">
+            <span>Total Tasks</span>
+            <span id="stat-overall-pct" class="text-amber-400">0%</span>
+          </div>
+          <div class="mt-2">
+            <div id="stat-overall-count" class="text-2xl font-extrabold text-white">0/0</div>
+            <div class="text-[11px] text-slate-500 mt-0.5">slots completed</div>
+          </div>
+          <div class="w-full bg-slate-800 h-1.5 rounded-full mt-3 overflow-hidden">
+            <div id="stat-overall-bar" class="bg-gradient-to-r from-amber-500 to-amber-300 h-full transition-all duration-300" style="width: 0%"></div>
+          </div>
+        </div>
+
+        <div class="bg-slate-900/90 border border-slate-800 rounded-2xl p-4 flex flex-col justify-between">
+          <div class="flex items-center justify-between text-[11px] font-bold uppercase tracking-wider text-slate-400">
+            <span>Mock Tests</span>
+            <span id="stat-mock-pct" class="text-emerald-400">0%</span>
+          </div>
+          <div class="mt-2">
+            <div id="stat-mock-count" class="text-2xl font-extrabold text-white">0/0</div>
+            <div id="stat-mock-avg" class="text-[11px] text-emerald-400/90 mt-0.5">Avg: —</div>
+          </div>
+          <div class="w-full bg-slate-800 h-1.5 rounded-full mt-3 overflow-hidden">
+            <div id="stat-mock-bar" class="bg-emerald-500 h-full transition-all duration-300" style="width: 0%"></div>
+          </div>
+        </div>
+
+        <div class="bg-slate-900/90 border border-slate-800 rounded-2xl p-4 flex flex-col justify-between">
+          <div class="flex items-center justify-between text-[11px] font-bold uppercase tracking-wider text-slate-400">
+            <span>Revision</span>
+            <span id="stat-study-pct" class="text-sky-400">0%</span>
+          </div>
+          <div class="mt-2">
+            <div id="stat-study-count" class="text-2xl font-extrabold text-white">0/0</div>
+            <div class="text-[11px] text-slate-500 mt-0.5">core blocks</div>
+          </div>
+          <div class="w-full bg-slate-800 h-1.5 rounded-full mt-3 overflow-hidden">
+            <div id="stat-study-bar" class="bg-sky-500 h-full transition-all duration-300" style="width: 0%"></div>
+          </div>
+        </div>
+
+        <div class="bg-slate-900/90 border border-slate-800 rounded-2xl p-4 flex flex-col justify-between">
+          <div class="flex items-center justify-between text-[11px] font-bold uppercase tracking-wider text-slate-400">
+            <span>Bonus &amp; Streak</span>
+            <span class="text-amber-400">🔥 <span id="stat-streak">0</span>d</span>
+          </div>
+          <div class="mt-2">
+            <div id="stat-bonus-count" class="text-2xl font-extrabold text-white">0/0</div>
+            <div class="text-[11px] text-slate-500 mt-0.5">extra drills done</div>
+          </div>
+          <div class="w-full bg-slate-800 h-1.5 rounded-full mt-3 overflow-hidden">
+            <div id="stat-bonus-bar" class="bg-purple-500 h-full transition-all duration-300" style="width: 0%"></div>
+          </div>
+        </div>
+      </div>
+
+      <!-- Built-in Focus / Mock Exam Countdown Timer -->
+      <div id="timer-widget" class="lg:col-span-4 bg-gradient-to-br from-slate-900 to-slate-900/70 border border-amber-500/30 rounded-2xl p-4 gold-glow flex flex-col justify-between">
+        <div class="flex items-center justify-between">
+          <span class="text-[11px] font-bold uppercase tracking-wider text-amber-400 flex items-center gap-1.5">
+            <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" stroke-width="2.2" viewBox="0 0 24 24"><circle cx="12" cy="12" r="10"/><path d="M12 6v6l4 2"/></svg>
+            Exam &amp; Focus Timer
+          </span>
+          <div class="flex gap-1">
+            <button onclick="setTimerPreset(25)" class="px-2 py-0.5 text-[10px] font-bold bg-slate-800 hover:bg-slate-700 text-slate-300 rounded cursor-pointer">25m</button>
+            <button onclick="setTimerPreset(90)" class="px-2 py-0.5 text-[10px] font-bold bg-slate-800 hover:bg-slate-700 text-slate-300 rounded cursor-pointer">90m</button>
+            <button onclick="setTimerPreset(120)" class="px-2 py-0.5 text-[10px] font-bold bg-slate-800 hover:bg-slate-700 text-amber-300 rounded cursor-pointer">2h Paper</button>
+            <button onclick="setTimerPreset(240)" class="px-2 py-0.5 text-[10px] font-bold bg-slate-800 hover:bg-slate-700 text-emerald-300 rounded cursor-pointer">4h Mock</button>
+          </div>
+        </div>
+
+        <div class="my-2 flex items-center justify-between">
+          <div id="timer-display" class="text-3xl sm:text-4xl font-black tracking-tight font-mono text-white">02:00:00</div>
+          <div class="flex items-center gap-2">
+            <button id="timer-toggle-btn" onclick="toggleTimer()" class="px-4 py-2 text-xs font-extrabold bg-amber-500 hover:bg-amber-400 text-slate-950 rounded-xl transition cursor-pointer">
+              Start
+            </button>
+            <button onclick="resetTimer()" class="px-3 py-2 text-xs font-bold bg-slate-800 hover:bg-slate-700 text-slate-300 rounded-xl transition cursor-pointer">
+              Reset
+            </button>
+          </div>
+        </div>
+        <div id="timer-label" class="text-[11px] text-slate-400 truncate">Preset: 2-Hour ICSE Board Paper Simulation</div>
+      </div>
+    </div>
+
+    <!-- Subject Mastery & Mock Score Grid -->
+    <section id="section-subjects" class="bg-slate-900/90 border border-slate-800 rounded-2xl p-4 sm:p-5">
+      <div class="flex flex-wrap items-center justify-between gap-2 mb-3">
+        <div>
+          <h2 class="text-sm sm:text-base font-extrabold text-white">Subject Mastery &amp; Mock Tracker</h2>
+          <p class="text-xs text-slate-400">Tap any subject card to filter its schedule slots. Green pills indicate completed mocks &amp; logged scores.</p>
+        </div>
+        <button id="clear-subj-btn" onclick="setSubjectFilter('ALL')" class="hidden px-2.5 py-1 text-xs font-bold bg-amber-500/15 text-amber-400 border border-amber-500/30 rounded-lg hover:bg-amber-500/25 cursor-pointer">
+          Clear Subject Filter ✕
+        </button>
+      </div>
+      <div id="subject-grid" class="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-5 gap-2.5"></div>
+    </section>
+
+    <!-- Schedule View Controls & Day Selector -->
+    <section id="section-schedule" class="bg-slate-900/90 border border-slate-800 rounded-2xl p-4 space-y-4">
+      <div class="flex flex-col md:flex-row md:items-center justify-between gap-3">
+        <!-- View Mode Toggle -->
+        <div class="flex flex-wrap items-center gap-2">
+          <div class="inline-flex rounded-xl bg-slate-950 p-1 border border-slate-800">
+            <button id="btn-mode-day" onclick="setViewMode('day')" class="px-3.5 py-1.5 text-xs font-bold rounded-lg bg-amber-500 text-slate-950 transition cursor-pointer">
+              Day-by-Day
+            </button>
+            <button id="btn-mode-all" onclick="setViewMode('all')" class="px-3.5 py-1.5 text-xs font-bold rounded-lg text-slate-400 hover:text-white transition cursor-pointer">
+              All Days
+            </button>
+          </div>
+          <button onclick="openModal('add-slot-modal')" class="px-3 py-2 text-xs font-bold bg-slate-800 hover:bg-slate-700 text-slate-200 border border-slate-700 rounded-xl transition cursor-pointer">
+            + Add Task Slot
+          </button>
+        </div>
+
+        <!-- Search & Category Filter Chips -->
+        <div class="flex flex-wrap items-center gap-2">
+          <input id="search-input" type="text" oninput="renderSchedule()" placeholder="Search topic or chapter..." class="bg-slate-950 border border-slate-800 text-xs text-white placeholder-slate-500 rounded-xl px-3 py-2 w-44 sm:w-52 focus:outline-none focus:border-amber-500" />
+          <div class="flex flex-wrap gap-1.5 text-xs">
+            <button onclick="setTypeFilter('ALL')" data-type="ALL" class="type-chip px-2.5 py-1.5 rounded-lg font-bold bg-amber-500 text-slate-950 cursor-pointer">All</button>
+            <button onclick="setTypeFilter('mock')" data-type="mock" class="type-chip px-2.5 py-1.5 rounded-lg font-semibold bg-slate-800 text-slate-300 hover:bg-slate-700 cursor-pointer">Mocks</button>
+            <button onclick="setTypeFilter('study')" data-type="study" class="type-chip px-2.5 py-1.5 rounded-lg font-semibold bg-slate-800 text-slate-300 hover:bg-slate-700 cursor-pointer">Revision</button>
+            <button onclick="setTypeFilter('bonus')" data-type="bonus" class="type-chip px-2.5 py-1.5 rounded-lg font-semibold bg-slate-800 text-slate-300 hover:bg-slate-700 cursor-pointer">Bonus</button>
+            <button onclick="setTypeFilter('pending')" data-type="pending" class="type-chip px-2.5 py-1.5 rounded-lg font-semibold bg-slate-800 text-slate-300 hover:bg-slate-700 cursor-pointer">Pending</button>
+          </div>
+        </div>
+      </div>
+
+      <!-- Horizontal Day Strip -->
+      <div id="day-strip-container" class="border-t border-slate-800/80 pt-3">
+        <div id="day-strip" class="flex gap-2 overflow-x-auto pb-2 custom-scrollbar"></div>
+      </div>
+    </section>
+
+    <!-- Day Task Cards Container -->
+    <section id="schedule-list" class="space-y-5"></section>
+
+    <!-- Extra Self-Study & Doubt Log -->
+    <section id="section-logs" class="bg-slate-900/90 border border-slate-800 rounded-2xl p-4 sm:p-5">
+      <div class="flex items-center justify-between mb-3">
+        <div>
+          <h2 class="text-sm sm:text-base font-extrabold text-white">Extra Self-Study &amp; Error Log</h2>
+          <p class="text-xs text-slate-400">Record extra past papers solved, weak formulas, or revision notes for this timetable.</p>
+        </div>
+      </div>
+      <form onsubmit="addCustomLog(event)" class="grid grid-cols-1 sm:grid-cols-12 gap-2.5">
+        <select id="custom-log-subject" class="sm:col-span-3 bg-slate-950 border border-slate-800 text-xs sm:text-sm text-white rounded-xl px-3 py-2.5 focus:outline-none focus:border-amber-500">
+        </select>
+        <input id="custom-log-text" type="text" required placeholder="e.g., Completed 2025 Specimen Paper & revised Organic IUPAC rules" class="sm:col-span-7 bg-slate-950 border border-slate-800 text-xs sm:text-sm text-white placeholder-slate-500 rounded-xl px-3 py-2.5 focus:outline-none focus:border-amber-500" />
+        <button type="submit" class="sm:col-span-2 bg-amber-500 hover:bg-amber-400 text-slate-950 text-xs sm:text-sm font-extrabold rounded-xl px-4 py-2.5 transition cursor-pointer">
+          + Log Work
+        </button>
+      </form>
+      <div id="custom-logs-container" class="mt-4 space-y-2"></div>
+    </section>
+
+  </main>
+
+  <!-- Mobile Bottom Navigation Bar -->
+  <nav class="md:hidden fixed bottom-0 inset-x-0 z-30 bg-slate-950/95 backdrop-blur-md border-t border-slate-800 grid grid-cols-4 py-2 px-1 text-[11px] font-semibold text-slate-400">
+    <button onclick="scrollToSection('section-schedule')" class="flex flex-col items-center gap-0.5 text-amber-400">
+      <svg class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M8 7V3m8 4V3m-9 8h10M5 21h14a2 2 0 002-2V7a2 2 0 00-2-2H5a2 2 0 00-2 2v12a2 2 0 002 2z"/></svg>
+      <span>Schedule</span>
+    </button>
+    <button onclick="scrollToSection('section-subjects')" class="flex flex-col items-center gap-0.5 hover:text-white">
+      <svg class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M9 19v-6a2 2 0 00-2-2H5a2 2 0 00-2 2v6a2 2 0 002 2h2a2 2 0 002-2zm0 0V9a2 2 0 012-2h2a2 2 0 012 2v10m-6 0a2 2 0 002 2h2a2 2 0 002-2m0 0V5a2 2 0 012-2h2a2 2 0 012 2v14a2 2 0 01-2 2h-2a2 2 0 01-2-2z"/></svg>
+      <span>Mocks</span>
+    </button>
+    <button onclick="openModal('import-modal')" class="flex flex-col items-center gap-0.5 hover:text-white">
+      <svg class="w-5 h-5 text-amber-400" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M12 4v16m8-8H4"/></svg>
+      <span>New Plan</span>
+    </button>
+    <button onclick="openModal('install-modal')" class="flex flex-col items-center gap-0.5 hover:text-white">
+      <svg class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M4 16v1a3 3 0 003 3h10a3 3 0 003-3v-1m-4-4l-4 4m0 0l-4-4m4 4V4"/></svg>
+      <span>Install App</span>
+    </button>
+  </nav>
+
+  <!-- MODAL BACKDROP -->
+  <div id="modal-backdrop" class="fixed inset-0 z-50 hidden bg-black/80 backdrop-blur-sm flex items-center justify-center p-4 overflow-y-auto">
+
+    <!-- 1. UPDATE / IMPORT NEW TIMETABLE MODAL -->
+    <div id="import-modal" class="modal-box hidden bg-slate-900 border border-slate-700 rounded-2xl max-w-2xl w-full p-5 sm:p-6 shadow-2xl space-y-5 my-auto">
+      <div class="flex items-center justify-between border-b border-slate-800 pb-3">
+        <div>
+          <h3 class="text-lg font-extrabold text-white">Update or Load New Timetable</h3>
+          <p class="text-xs text-slate-400">Switch plans anytime without losing your saved progress.</p>
+        </div>
+        <button onclick="closeModals()" class="text-slate-400 hover:text-white p-1.5 rounded-lg bg-slate-800 cursor-pointer">✕</button>
+      </div>
+
+      <!-- Modal Tabs -->
+      <div class="flex gap-2 border-b border-slate-800 pb-2 text-xs font-bold">
+        <button onclick="switchImportTab('ai')" id="itab-ai" class="itab-btn px-3 py-1.5 rounded-lg bg-amber-500 text-slate-950 cursor-pointer">1. Paste AI / JSON Plan</button>
+        <button onclick="switchImportTab('builder')" id="itab-builder" class="itab-btn px-3 py-1.5 rounded-lg bg-slate-800 text-slate-300 cursor-pointer">2. Create Blank / Custom</button>
+        <button onclick="switchImportTab('backup')" id="itab-backup" class="itab-btn px-3 py-1.5 rounded-lg bg-slate-800 text-slate-300 cursor-pointer">3. Backup &amp; Manage</button>
+      </div>
+
+      <!-- Tab 1: Paste AI / JSON Schedule -->
+      <div id="ipanel-ai" class="ipanel space-y-3">
+        <div class="bg-slate-950 border border-amber-500/30 rounded-xl p-3.5 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+          <div class="text-xs text-slate-300">
+            <strong class="text-amber-400 block mb-0.5">Ask Gemini for any new timetable in the future!</strong>
+            Click copy, paste it into Gemini with your new dates/subjects, and paste the generated code below.
+          </div>
+          <button onclick="copyGeminiPrompt()" class="shrink-0 px-3 py-2 text-xs font-extrabold bg-amber-500/20 hover:bg-amber-500/30 text-amber-300 border border-amber-500/40 rounded-xl transition cursor-pointer">
+            Copy Prompt for Gemini
+          </button>
+        </div>
+
+        <div>
+          <label class="block text-xs font-bold text-slate-300 mb-1">Paste Timetable JSON Code Here:</label>
+          <textarea id="json-import-input" rows="6" placeholder='{"name": "Pre-Boards Jan 2027", "days": [{"date": "Mon, Jan 4", "week": "Week 1", "slots": [{"time": "4:00 PM - 6:00 PM", "type": "study", "subject": "Physics", "title": "Optics Revision", "focus": "Lenses & Ray Diagrams"}]}]}' class="w-full bg-slate-950 border border-slate-700 rounded-xl p-3 text-xs font-mono text-emerald-300 focus:outline-none focus:border-amber-500"></textarea>
+        </div>
+
+        <div id="json-import-error" class="hidden text-xs text-rose-400 font-semibold bg-rose-950/50 border border-rose-800 rounded-lg p-2.5"></div>
+
+        <div class="flex flex-wrap items-center justify-end gap-2 pt-2">
+          <button onclick="importJsonSchedule('replace')" class="px-3.5 py-2 text-xs font-bold bg-slate-800 hover:bg-slate-700 text-slate-200 border border-slate-700 rounded-xl cursor-pointer">
+            Overwrite Current Plan
+          </button>
+          <button onclick="importJsonSchedule('new')" class="px-4 py-2 text-xs font-extrabold bg-amber-500 hover:bg-amber-400 text-slate-950 rounded-xl cursor-pointer">
+            Save as New Timetable Profile
+          </button>
+        </div>
+      </div>
+
+      <!-- Tab 2: Quick Blank / Custom Plan Creator -->
+      <div id="ipanel-builder" class="ipanel hidden space-y-3">
+        <div>
+          <label class="block text-xs font-bold text-slate-300 mb-1">New Timetable Name</label>
+          <input id="new-plan-name" type="text" placeholder="e.g., Jan Pre-Board Sprint / JEE Prep / Summer Routine" class="w-full bg-slate-950 border border-slate-700 rounded-xl px-3 py-2 text-xs text-white focus:outline-none focus:border-amber-500" />
+        </div>
+        <div>
+          <label class="block text-xs font-bold text-slate-300 mb-1">Initial Day Label (you can add more days &amp; slots anytime)</label>
+          <input id="new-plan-day" type="text" placeholder="e.g., Day 1 — Mon, Jan 4" class="w-full bg-slate-950 border border-slate-700 rounded-xl px-3 py-2 text-xs text-white focus:outline-none focus:border-amber-500" />
+        </div>
+        <button onclick="createBlankProfile()" class="w-full py-2.5 text-xs font-extrabold bg-amber-500 hover:bg-amber-400 text-slate-950 rounded-xl cursor-pointer">
+          Create &amp; Switch to New Timetable
+        </button>
+      </div>
+
+      <!-- Tab 3: Backup & Profile Management -->
+      <div id="ipanel-backup" class="ipanel hidden space-y-4">
+        <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+          <button onclick="exportAllData()" class="p-3.5 bg-slate-950 hover:bg-slate-800 border border-slate-700 rounded-xl text-left transition cursor-pointer">
+            <div class="text-xs font-extrabold text-amber-400">⬇ Download Full Backup (.json)</div>
+            <div class="text-[11px] text-slate-400 mt-1">Saves all timetables, ticks, mock scores &amp; logs to your device.</div>
+          </button>
+          <label class="p-3.5 bg-slate-950 hover:bg-slate-800 border border-slate-700 rounded-xl text-left transition cursor-pointer block">
+            <div class="text-xs font-extrabold text-emerald-400">⬆ Restore From Backup (.json)</div>
+            <div class="text-[11px] text-slate-400 mt-1">Load a previously saved StudyPulse backup file.</div>
+            <input type="file" accept=".json" onchange="importAllData(event)" class="hidden" />
+          </label>
+        </div>
+
+        <div class="border-t border-slate-800 pt-3 flex flex-wrap items-center justify-between gap-2">
+          <button onclick="deleteCurrentProfile()" class="px-3 py-2 text-xs font-bold bg-rose-950/70 hover:bg-rose-900 text-rose-200 border border-rose-800 rounded-xl cursor-pointer">
+            Delete Current Timetable
+          </button>
+          <button onclick="restoreDefaultICSE()" class="px-3 py-2 text-xs font-bold bg-slate-800 hover:bg-slate-700 text-slate-300 rounded-xl cursor-pointer">
+            Restore Default ICSE Dec Plan
+          </button>
+        </div>
+      </div>
+    </div>
+
+    <!-- 2. ADD SINGLE TASK SLOT MODAL -->
+    <div id="add-slot-modal" class="modal-box hidden bg-slate-900 border border-slate-700 rounded-2xl max-w-md w-full p-5 shadow-2xl space-y-4 my-auto">
+      <div class="flex items-center justify-between border-b border-slate-800 pb-3">
+        <h3 class="text-base font-extrabold text-white">Add New Study / Mock Slot</h3>
+        <button onclick="closeModals()" class="text-slate-400 hover:text-white p-1 rounded-lg bg-slate-800 cursor-pointer">✕</button>
+      </div>
+      <form onsubmit="handleAddSlot(event)" class="space-y-3 text-xs">
+        <div>
+          <label class="block font-bold text-slate-300 mb-1">Day (Select existing or type a new day)</label>
+          <input id="slot-day-input" list="existing-days-list" required placeholder="e.g., Wed, Dec 9 or Day 2" class="w-full bg-slate-950 border border-slate-700 rounded-xl px-3 py-2 text-white focus:outline-none focus:border-amber-500" />
+          <datalist id="existing-days-list"></datalist>
+        </div>
+        <div class="grid grid-cols-2 gap-2">
+          <div>
+            <label class="block font-bold text-slate-300 mb-1">Time Window</label>
+            <input id="slot-time-input" required placeholder="3:30 PM – 5:30 PM" class="w-full bg-slate-950 border border-slate-700 rounded-xl px-3 py-2 text-white focus:outline-none focus:border-amber-500" />
+          </div>
+          <div>
+            <label class="block font-bold text-slate-300 mb-1">Category</label>
+            <select id="slot-type-input" class="w-full bg-slate-950 border border-slate-700 rounded-xl px-3 py-2 text-white focus:outline-none focus:border-amber-500">
+              <option value="study">Syllabus Revision</option>
+              <option value="mock">Mock Test (4-Hr / Timed)</option>
+              <option value="bonus">Bonus / Drill Slot</option>
+              <option value="blocked">Blocked / Class / Break</option>
+            </select>
+          </div>
+        </div>
+        <div class="grid grid-cols-2 gap-2">
+          <div>
+            <label class="block font-bold text-slate-300 mb-1">Subject</label>
+            <input id="slot-subject-input" required placeholder="e.g., Physics" class="w-full bg-slate-950 border border-slate-700 rounded-xl px-3 py-2 text-white focus:outline-none focus:border-amber-500" />
+          </div>
+          <div>
+            <label class="block font-bold text-slate-300 mb-1">Max Marks (if Mock)</label>
+            <input id="slot-marks-input" type="number" value="80" class="w-full bg-slate-950 border border-slate-700 rounded-xl px-3 py-2 text-white focus:outline-none focus:border-amber-500" />
+          </div>
+        </div>
+        <div>
+          <label class="block font-bold text-slate-300 mb-1">Task Title</label>
+          <input id="slot-title-input" required placeholder="e.g., Physics Chapter 1–4 Revision" class="w-full bg-slate-950 border border-slate-700 rounded-xl px-3 py-2 text-white focus:outline-none focus:border-amber-500" />
+        </div>
+        <div>
+          <label class="block font-bold text-slate-300 mb-1">Focus Areas / Details</label>
+          <input id="slot-focus-input" placeholder="Key formulas, chapters, or past paper year" class="w-full bg-slate-950 border border-slate-700 rounded-xl px-3 py-2 text-white focus:outline-none focus:border-amber-500" />
+        </div>
+        <button type="submit" class="w-full py-2.5 font-extrabold bg-amber-500 hover:bg-amber-400 text-slate-950 rounded-xl cursor-pointer">
+          Add Slot to Timetable
+        </button>
+      </form>
+    </div>
+
+    <!-- 3. INSTALL FREE OFFLINE APP MODAL -->
+    <div id="install-modal" class="modal-box hidden bg-slate-900 border border-slate-700 rounded-2xl max-w-lg w-full p-5 sm:p-6 shadow-2xl space-y-4 my-auto">
+      <div class="flex items-center justify-between border-b border-slate-800 pb-3">
+        <h3 class="text-lg font-extrabold text-white">Download &amp; Install on Android</h3>
+        <button onclick="closeModals()" class="text-slate-400 hover:text-white p-1 rounded-lg bg-slate-800 cursor-pointer">✕</button>
+      </div>
+      <p class="text-xs text-slate-300 leading-relaxed">
+        Because this chat runs inside a sandboxed preview, direct external URLs cannot be generated—instead, tap the button below to download the <strong>complete offline StudyPulse app file</strong> directly to your Android phone!
+      </p>
+      <div class="bg-emerald-950/40 border border-emerald-500/40 rounded-xl p-3.5 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+        <div class="text-xs">
+          <div class="font-extrabold text-emerald-300">Direct Android Offline App Package</div>
+          <div class="text-slate-400 mt-0.5">Single-file app • Works offline • Includes live slot notifications</div>
+        </div>
+        <button onclick="downloadStandaloneHtml()" class="shrink-0 px-4 py-2.5 text-xs font-extrabold bg-emerald-500 hover:bg-emerald-400 text-slate-950 rounded-xl shadow cursor-pointer">
+          ⬇ Download App Now
+        </button>
+      </div>
+      <div class="space-y-2.5 text-xs">
+        <div class="bg-slate-950 border border-slate-800 rounded-xl p-3">
+          <div class="font-bold text-amber-400">Step 1: Open in Chrome on Android</div>
+          <p class="text-slate-400 mt-0.5">Open your Android <strong>Downloads</strong> folder (or Chrome Downloads) and tap <strong>StudyPulse_Android_App.html</strong>.</p>
+        </div>
+        <div class="bg-slate-950 border border-slate-800 rounded-xl p-3">
+          <div class="font-bold text-sky-400">Step 2: Add to Home Screen + Enable Alerts</div>
+          <p class="text-slate-400 mt-0.5">In Chrome, tap <strong>⋮ Menu → "Add to Home screen"</strong> so it appears with an app icon on your phone, then tap <strong>"Alerts Off → Alerts On"</strong> in the top bar for live schedule reminders!</p>
+        </div>
+      </div>
+    </div>
+
+  </div>
+
+  <script>
+    // =========================================================================
+    // 1. INLINE PWA MANIFEST & SERVICE WORKER (100% Free & Offline Capable)
+    // =========================================================================
+    (function setupPWA() {
+      try {
+        const iconSvg = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 192 192"><rect width="192" height="192" rx="40" fill="#090d16"/><rect x="16" y="16" width="160" height="160" rx="30" fill="#f59e0b"/><text x="96" y="118" font-family="Arial,sans-serif" font-weight="900" font-size="76" text-anchor="middle" fill="#090d16">SP</text></svg>`;
+        const iconUrl = "data:image/svg+xml;base64," + btoa(iconSvg);
+        const manifest = {
+          name: "StudyPulse — Universal Timetable & Mock Tracker",
+          short_name: "StudyPulse",
+          start_url: ".",
+          display: "standalone",
+          background_color: "#090d16",
+          theme_color: "#090d16",
+          description: "Free offline study planner, mock test tracker & exam countdown timer.",
+          icons: [
+            { src: iconUrl, sizes: "192x192", type: "image/svg+xml" },
+            { src: iconUrl, sizes: "512x512", type: "image/svg+xml" }
+          ]
+        };
+        const manifestLink = document.createElement("link");
+        manifestLink.rel = "manifest";
+        manifestLink.href = "data:application/manifest+json;charset=utf-8," + encodeURIComponent(JSON.stringify(manifest));
+        document.head.appendChild(manifestLink);
+
+        if ("serviceWorker" in navigator && location.protocol.startsWith("http")) {
+          const swCode = `
+            const CACHE = 'studypulse-v1';
+            self.addEventListener('install', e => self.skipWaiting());
+            self.addEventListener('activate', e => e.waitUntil(self.clients.claim()));
+            self.addEventListener('fetch', e => {
+              e.respondWith(fetch(e.request).catch(() => caches.match(e.request)));
+            });
+          `;
+          const blob = new Blob([swCode], { type: "application/javascript" });
+          navigator.serviceWorker.register(URL.createObjectURL(blob)).catch(() => {});
+        }
+      } catch (e) {}
+    })();
+
+    // =========================================================================
+    // 2. DEFAULT ICSE CLASS 10 TIMETABLE (DEC 9 – DEC 25 + MOCK #3 TRACKER)
+    // =========================================================================
+    const DEFAULT_ICSE_PROFILE = {
+      id: "icse-dec-2026",
+      name: "ICSE Class 10 Sprint (Dec 9 – Dec 25)",
+      days: [
+        {
+          id: "dec-9", date: "Wed, Dec 9", week: "Week 1: Foundation & Mock Round 1",
+          slots: [
+            { id: "d9-1", time: "2:00 PM – 3:30 PM", type: "bonus", subject: "Mathematics", title: "Optional Bonus Slot: Maths Formulas", focus: "Maths Formula Sheet & Geometry Theorems review" },
+            { id: "d9-2", time: "3:30 PM – 5:00 PM", type: "study", subject: "Mathematics", title: "Mathematics (Part 1)", focus: "Commercial Maths (GST, Banking, Shares), Algebra (Quadratic, Ratio, Matrices, AP/GP)" },
+            { id: "d9-3", time: "5:00 PM – 6:00 PM", type: "blocked", subject: "Fixed Class", title: "English Class", focus: "Blocked — Scheduled Class" },
+            { id: "d9-4", time: "6:00 PM – 7:30 PM", type: "study", subject: "Mathematics", title: "Mathematics (Part 2)", focus: "Geometry (Circles, Similarity, Tangents) & Coordinate Geometry" },
+            { id: "d9-5", time: "8:00 PM – 10:00 PM", type: "study", subject: "Mathematics", title: "Mathematics (Part 3)", focus: "Mensuration, Trigonometry, Statistics & Probability" }
+          ]
+        },
+        {
+          id: "dec-10", date: "Thu, Dec 10", week: "Week 1: Foundation & Mock Round 1",
+          slots: [
+            { id: "d10-1", time: "2:00 PM – 3:30 PM", type: "bonus", subject: "Physics", title: "Optional Bonus Slot: Physics Numericals", focus: "Physics Numericals (Force, Work/Power/Energy, Machines)" },
+            { id: "d10-2", time: "3:30 PM – 7:30 PM", type: "mock", mockNum: 1, maxMarks: 80, subject: "Mathematics", title: "Revision + Mock Test: Mathematics (Mock 1)", focus: "1.5 hr rapid revision + 2 hr Paper 1 + 0.5 hr error log" },
+            { id: "d10-3", time: "8:00 PM – 10:00 PM", type: "study", subject: "Physics", title: "Physics (Part 1)", focus: "Force, Work, Energy & Power, Machines, Refraction of Light & Lenses" }
+          ]
+        },
+        {
+          id: "dec-11", date: "Fri, Dec 11", week: "Week 1: Foundation & Mock Round 1",
+          slots: [
+            { id: "d11-1", time: "2:00 PM – 3:30 PM", type: "bonus", subject: "Physics", title: "Optional Bonus Slot: Ray Diagrams", focus: "Ray Diagrams (Lenses & Spectrum) & Sound numericals" },
+            { id: "d11-2", time: "3:30 PM – 6:00 PM", type: "study", subject: "Physics", title: "Physics (Part 2)", focus: "Spectrum, Sound, Current Electricity, Household Circuits, Electromagnetism" },
+            { id: "d11-3", time: "6:00 PM – 9:00 PM", type: "blocked", subject: "Training", title: "KungFu", focus: "Blocked — Training" },
+            { id: "d11-4", time: "9:15 PM – 10:45 PM", type: "study", subject: "Physics", title: "Physics (Part 3)", focus: "Calorimetry & Radioactivity + Competency-based case questions" }
+          ]
+        },
+        {
+          id: "dec-12", date: "Sat, Dec 12", week: "Week 1: Foundation & Mock Round 1",
+          slots: [
+            { id: "d12-1", time: "6:30 AM – 8:00 AM", type: "study", subject: "Chemistry", title: "Chemistry (Part 1)", focus: "Periodic Table, Chemical Bonding, Acids, Bases & Salts" },
+            { id: "d12-2", time: "8:00 AM – 11:00 AM", type: "blocked", subject: "Break", title: "Free Time", focus: "Blocked — Morning Break" },
+            { id: "d12-3", time: "11:00 AM – 3:00 PM", type: "mock", mockNum: 1, maxMarks: 80, subject: "Physics", title: "Revision + Mock Test: Physics (Mock 1)", focus: "1.5 hr formula/diagram recall + 2 hr Paper 1 + 0.5 hr review" },
+            { id: "d12-4", time: "3:30 PM – 6:00 PM", type: "study", subject: "Chemistry", title: "Chemistry (Part 2)", focus: "Analytical Chemistry, Mole Concept & Stoichiometry, Electrolysis" },
+            { id: "d12-5", time: "6:00 PM – 9:00 PM", type: "blocked", subject: "Training", title: "KungFu", focus: "Blocked — Training" },
+            { id: "d12-6", time: "9:15 PM – 10:45 PM", type: "study", subject: "Chemistry", title: "Chemistry (Part 3)", focus: "Metallurgy & Study of Compounds (HCl, NH₃, HNO₃, H₂SO₄)" }
+          ]
+        },
+        {
+          id: "dec-13", date: "Sun, Dec 13", week: "Week 1: Foundation & Mock Round 1",
+          slots: [
+            { id: "d13-1", time: "6:30 AM – 8:00 AM", type: "study", subject: "Chemistry", title: "Chemistry (Part 4)", focus: "Organic Chemistry (IUPAC naming, Isomerism, Alkanes/Alkenes/Alkynes, Alcohols, Carboxylic Acids)" },
+            { id: "d13-2", time: "8:00 AM – 11:00 AM", type: "blocked", subject: "Break", title: "Free Time", focus: "Blocked — Morning Break" },
+            { id: "d13-3", time: "11:00 AM – 3:00 PM", type: "mock", mockNum: 1, maxMarks: 80, subject: "Chemistry", title: "Revision + Mock Test: Chemistry (Mock 1)", focus: "1.5 hr equations/observations + 2 hr Paper 1 + 0.5 hr review" },
+            { id: "d13-4", time: "3:30 PM – 7:30 PM", type: "mock", mockNum: 2, maxMarks: 80, subject: "Mathematics", title: "Revision + Mock Test: Mathematics (Mock 2)", focus: "1.5 hr weak-chapter drill + 2 hr Paper 2 + 0.5 hr review" },
+            { id: "d13-5", time: "8:00 PM – 10:00 PM", type: "study", subject: "Biology", title: "Biology (Part 1)", focus: "Cell Cycle, Chromosomes, Genetics, Absorption by Roots, Transpiration, Photosynthesis" }
+          ]
+        },
+        {
+          id: "dec-14", date: "Mon, Dec 14", week: "Week 2: Remaining Syllabus & Mock Round 1–2",
+          slots: [
+            { id: "d14-1", time: "2:00 PM – 3:30 PM", type: "bonus", subject: "Biology", title: "Optional Bonus Slot: Biology Diagrams", focus: "Biology diagrams (Heart, Kidney, Eye, Ear, Nephron, Mitosis)" },
+            { id: "d14-2", time: "3:30 PM – 5:00 PM", type: "study", subject: "Biology", title: "Biology (Part 2)", focus: "Chemical Coordination in Plants, Circulatory & Excretory Systems" },
+            { id: "d14-3", time: "5:00 PM – 6:00 PM", type: "blocked", subject: "Fixed Class", title: "English Class", focus: "Blocked — Scheduled Class" },
+            { id: "d14-4", time: "6:00 PM – 8:00 PM", type: "study", subject: "Biology", title: "Biology (Part 3)", focus: "Nervous System, Sense Organs, Endocrine System, Reproductive System, Population & Pollution" },
+            { id: "d14-5", time: "8:30 PM – 10:30 PM", type: "study", subject: "History & Civics", title: "History & Civics (Part 1)", focus: "Union Parliament, President, PM & Council of Ministers, Supreme Court & High Courts" }
+          ]
+        },
+        {
+          id: "dec-15", date: "Tue, Dec 15", week: "Week 2: Remaining Syllabus & Mock Round 1–2",
+          slots: [
+            { id: "d15-1", time: "2:00 PM – 3:30 PM", type: "bonus", subject: "History & Civics", title: "Optional Bonus Slot: History Timelines", focus: "History dates/events timeline & Civics powers comparison" },
+            { id: "d15-2", time: "3:30 PM – 7:30 PM", type: "mock", mockNum: 1, maxMarks: 80, subject: "Biology", title: "Revision + Mock Test: Biology (Mock 1)", focus: "1.5 hr diagram/location recall + 2 hr Paper 1 + 0.5 hr review" },
+            { id: "d15-3", time: "8:00 PM – 10:30 PM", type: "study", subject: "History & Civics", title: "History & Civics (Part 2)", focus: "1857 Revolt, Indian National Movement (1885–1947), World Wars, UN & NAM" }
+          ]
+        },
+        {
+          id: "dec-16", date: "Wed, Dec 16", week: "Week 2: Remaining Syllabus & Mock Round 1–2",
+          slots: [
+            { id: "d16-1", time: "2:00 PM – 3:30 PM", type: "bonus", subject: "Geography", title: "Optional Bonus Slot: Toposheets & Map", focus: "Survey of India Toposheet symbols, 4/6-figure grid refs & Map of India" },
+            { id: "d16-2", time: "3:30 PM – 5:00 PM", type: "study", subject: "Geography", title: "Geography (Part 1)", focus: "Topographical Maps + Map of India + Climate & Soil Resources" },
+            { id: "d16-3", time: "5:00 PM – 6:00 PM", type: "blocked", subject: "Fixed Class", title: "English Class", focus: "Blocked — Scheduled Class" },
+            { id: "d16-4", time: "6:00 PM – 10:00 PM", type: "mock", mockNum: 1, maxMarks: 80, subject: "History & Civics", title: "Revision + Mock Test: History & Civics (Mock 1)", focus: "1.5 hr structured points recall + 2 hr Paper 1 + 0.5 hr review" }
+          ]
+        },
+        {
+          id: "dec-17", date: "Thu, Dec 17", week: "Week 2: Remaining Syllabus & Mock Round 1–2",
+          slots: [
+            { id: "d17-1", time: "2:00 PM – 3:30 PM", type: "bonus", subject: "English Language", title: "Optional Bonus Slot: Grammar Drills", focus: "English Language: Prepositions, Conjunctions & Transformation of Sentences" },
+            { id: "d17-2", time: "3:30 PM – 6:00 PM", type: "study", subject: "Geography", title: "Geography (Part 2)", focus: "Natural Vegetation, Water, Minerals, Agriculture, Manufacturing Industries, Transport & Waste" },
+            { id: "d17-3", time: "6:30 PM – 10:30 PM", type: "mock", mockNum: 1, maxMarks: 80, subject: "Geography", title: "Revision + Mock Test: Geography (Mock 1)", focus: "1.5 hr map/chapter drill + 2 hr Paper 1 + 0.5 hr review" }
+          ]
+        },
+        {
+          id: "dec-18", date: "Fri, Dec 18", week: "Week 2: Remaining Syllabus & Mock Round 1–2",
+          slots: [
+            { id: "d18-1", time: "2:00 PM – 3:30 PM", type: "bonus", subject: "Computer Applications", title: "Optional Bonus Slot: Java Methods", focus: "Java String & Array library methods syntax check" },
+            { id: "d18-2", time: "3:30 PM – 6:00 PM", type: "study", subject: "Computer Applications", title: "Computer Applications (Part 1)", focus: "OOPs, Class as Basis of All Computation, Constructors, User-Defined Methods, Encapsulation" },
+            { id: "d18-3", time: "6:00 PM – 9:00 PM", type: "blocked", subject: "Training", title: "KungFu", focus: "Blocked — Training" },
+            { id: "d18-4", time: "9:15 PM – 10:45 PM", type: "study", subject: "Computer Applications", title: "Computer Applications (Part 2)", focus: "Arrays (1D/2D searching & sorting), String Handling & Wrapper Classes" }
+          ]
+        },
+        {
+          id: "dec-19", date: "Sat, Dec 19", week: "Week 2: Remaining Syllabus & Mock Round 1–2",
+          slots: [
+            { id: "d19-1", time: "6:30 AM – 8:00 AM", type: "study", subject: "English Literature", title: "English Literature (Part 1)", focus: "Julius Caesar (Act 3, Act 4, Act 5 — key speeches, themes & character traits)" },
+            { id: "d19-2", time: "8:00 AM – 11:00 AM", type: "blocked", subject: "Break", title: "Free Time", focus: "Blocked — Morning Break" },
+            { id: "d19-3", time: "11:00 AM – 3:00 PM", type: "mock", mockNum: 1, maxMarks: 100, subject: "Computer Applications", title: "Revision + Mock Test: Computer Apps (Mock 1)", focus: "1.5 hr output/program logic + 2 hr Paper 1 + 0.5 hr review" },
+            { id: "d19-4", time: "3:30 PM – 6:00 PM", type: "study", subject: "English Literature", title: "English Literature (Part 2)", focus: "Treasure Chest (All Prose Stories & Poems — poetic devices & RTC keywords)" },
+            { id: "d19-5", time: "6:00 PM – 9:00 PM", type: "blocked", subject: "Training", title: "KungFu", focus: "Blocked — Training" },
+            { id: "d19-6", time: "9:15 PM – 10:45 PM", type: "study", subject: "English Language", title: "English Language (Core)", focus: "Essay formats, Formal/Informal Letter layouts, Notice & Email templates, Comprehension" }
+          ]
+        },
+        {
+          id: "dec-20", date: "Sun, Dec 20", week: "Week 2: Remaining Syllabus & Mock Round 1–2",
+          slots: [
+            { id: "d20-1", time: "6:30 AM – 8:00 AM", type: "study", subject: "Hindi", title: "Hindi (Part 1)", focus: "Sahitya Sagar (Short Stories & Poems — themes, character sketches & central ideas)" },
+            { id: "d20-2", time: "8:00 AM – 11:00 AM", type: "blocked", subject: "Break", title: "Free Time", focus: "Blocked — Morning Break" },
+            { id: "d20-3", time: "11:00 AM – 3:00 PM", type: "mock", mockNum: 1, maxMarks: 80, subject: "English Literature", title: "Revision + Mock Test: English Literature (Mock 1)", focus: "1.5 hr quote/RTC revision + 2 hr Paper 1 + 0.5 hr review" },
+            { id: "d20-4", time: "3:30 PM – 7:30 PM", type: "mock", mockNum: 1, maxMarks: 80, subject: "English Language", title: "Revision + Mock Test: English Language (Mock 1)", focus: "1.5 hr grammar/formats + 2 hr Paper 1 + 0.5 hr review" },
+            { id: "d20-5", time: "8:00 PM – 10:00 PM", type: "study", subject: "Hindi", title: "Hindi (Part 2)", focus: "Vyakaran (Muhavare, Paryayvachi, Vilom, Bhavvachak, Vakya Parivartan) & Nibandh/Patra" }
+          ]
+        },
+        {
+          id: "dec-21", date: "Mon, Dec 21", week: "Week 3: Full Mock Test Sprint (Dec 21–25)",
+          slots: [
+            { id: "d21-1", time: "2:00 PM – 3:30 PM", type: "bonus", subject: "Hindi", title: "Optional Bonus Slot: Hindi Muhavare", focus: "Hindi Muhavare, Idioms & Essay introductions" },
+            { id: "d21-2", time: "3:30 PM – 5:00 PM", type: "study", subject: "Hindi", title: "Hindi (Pre-Mock Revision)", focus: "Rapid revision of Sahitya Sagar chapters & grammar rules" },
+            { id: "d21-3", time: "5:00 PM – 6:00 PM", type: "blocked", subject: "Fixed Class", title: "English Class", focus: "Blocked — Scheduled Class" },
+            { id: "d21-4", time: "6:00 PM – 10:00 PM", type: "mock", mockNum: 1, maxMarks: 80, subject: "Hindi", title: "Revision + Mock Test: Hindi (Mock 1)", focus: "1.5 hr literature/grammar + 2 hr Paper 1 + 0.5 hr review" }
+          ]
+        },
+        {
+          id: "dec-22", date: "Tue, Dec 22", week: "Week 3: Full Mock Test Sprint (Dec 21–25)",
+          slots: [
+            { id: "d22-1", time: "2:00 PM – 3:30 PM", type: "bonus", subject: "Physics", title: "Optional Bonus Slot: Science Error Logs", focus: "Review error logs from Physics Mock 1 & Chemistry Mock 1" },
+            { id: "d22-2", time: "3:30 PM – 7:30 PM", type: "mock", mockNum: 2, maxMarks: 80, subject: "Physics", title: "Revision + Mock Test: Physics (Mock 2)", focus: "1.5 hr weak-topic revision + 2 hr Paper 2 + 0.5 hr review" },
+            { id: "d22-3", time: "8:00 PM – 12:00 AM", type: "mock", mockNum: 2, maxMarks: 80, subject: "Chemistry", title: "Revision + Mock Test: Chemistry (Mock 2)", focus: "1.5 hr reactions/numericals + 2 hr Paper 2 + 0.5 hr review" }
+          ]
+        },
+        {
+          id: "dec-23", date: "Wed, Dec 23", week: "Week 3: Full Mock Test Sprint (Dec 21–25)",
+          slots: [
+            { id: "d23-1", time: "2:00 PM – 3:30 PM", type: "bonus", subject: "Biology", title: "Optional Bonus Slot: Map & Bio Terms", focus: "Quick Map of India & Biology terminology flash review" },
+            { id: "d23-2", time: "3:30 PM – 5:00 PM", type: "study", subject: "Biology", title: "Biology (Pre-Mock Prep)", focus: "High-weightage human physiology & genetics rapid review" },
+            { id: "d23-3", time: "5:00 PM – 6:00 PM", type: "blocked", subject: "Fixed Class", title: "English Class", focus: "Blocked — Scheduled Class" },
+            { id: "d23-4", time: "6:00 PM – 10:00 PM", type: "mock", mockNum: 2, maxMarks: 80, subject: "Biology", title: "Revision + Mock Test: Biology (Mock 2)", focus: "1.5 hr diagram/function recall + 2 hr Paper 2 + 0.5 hr review" }
+          ]
+        },
+        {
+          id: "dec-24", date: "Thu, Dec 24", week: "Week 3: Full Mock Test Sprint (Dec 21–25)",
+          slots: [
+            { id: "d24-1", time: "9:00 AM – 1:00 PM", type: "mock", mockNum: 2, maxMarks: 80, subject: "History & Civics", title: "Revision + Mock Test: History & Civics (Mock 2)", focus: "1.5 hr timeline/Civics recall + 2 hr Paper 2 + 0.5 hr review" },
+            { id: "d24-2", time: "2:00 PM – 3:30 PM", type: "bonus", subject: "Computer Applications", title: "Optional Bonus Slot: Java Dry Runs", focus: "Java dry-run output practice & Geography reasons-based Qs" },
+            { id: "d24-3", time: "3:30 PM – 7:30 PM", type: "mock", mockNum: 2, maxMarks: 80, subject: "Geography", title: "Revision + Mock Test: Geography (Mock 2)", focus: "1.5 hr toposheet/map drill + 2 hr Paper 2 + 0.5 hr review" },
+            { id: "d24-4", time: "8:00 PM – 12:00 AM", type: "mock", mockNum: 2, maxMarks: 100, subject: "Computer Applications", title: "Revision + Mock Test: Computer Apps (Mock 2)", focus: "1.5 hr program logic/arrays + 2 hr Paper 2 + 0.5 hr review" }
+          ]
+        },
+        {
+          id: "dec-25", date: "Fri, Dec 25", week: "Week 3: Full Mock Test Sprint (Dec 21–25)",
+          slots: [
+            { id: "d25-1", time: "8:00 AM – 12:00 PM", type: "mock", mockNum: 3, maxMarks: 80, subject: "Mathematics", title: "Revision + Mock Test: Mathematics (Mock 3)", focus: "1.5 hr final formula sweep + 2 hr Paper 3 + 0.5 hr review" },
+            { id: "d25-2", time: "12:30 PM – 2:30 PM", type: "mock", mockNum: 2, maxMarks: 80, subject: "English Language", title: "Mock Test: English Language (Mock 2)", focus: "2 hr Language Paper 2 (timed full paper)" },
+            { id: "d25-3", time: "2:30 PM – 4:30 PM", type: "mock", mockNum: 2, maxMarks: 80, subject: "English Literature", title: "Mock Test: English Literature (Mock 2)", focus: "2 hr Literature Paper 2 (timed full paper)" },
+            { id: "d25-4", time: "4:30 PM – 6:00 PM", type: "study", subject: "Hindi", title: "Hindi (Rapid Drill)", focus: "Quick revision of Mock 1 mistakes & unseen comprehension" },
+            { id: "d25-5", time: "6:00 PM – 9:00 PM", type: "blocked", subject: "Training", title: "KungFu", focus: "Blocked — Training" },
+            { id: "d25-6", time: "9:15 PM – 11:15 PM", type: "mock", mockNum: 2, maxMarks: 80, subject: "Hindi", title: "Mock Test: Hindi (Mock 2)", focus: "Timed 2-hour full paper solving" }
+          ]
+        },
+        {
+          id: "dec-26-31", date: "Dec 26 – Dec 31", week: "Mock #3 Completion Buffer (All 30 Mocks)",
+          slots: [
+            { id: "d26-1", time: "Sat, Dec 26 • 11:00 AM – 3:00 PM", type: "mock", mockNum: 3, maxMarks: 80, subject: "Physics", title: "Revision + Mock Test: Physics (Mock 3)", focus: "Final 4-hr revision + Paper 3 + error check" },
+            { id: "d26-2", time: "Sat, Dec 26 • 3:30 PM – 6:00 PM & 9:15 PM", type: "mock", mockNum: 3, maxMarks: 80, subject: "Chemistry", title: "Revision + Mock Test: Chemistry (Mock 3)", focus: "Final 4-hr revision + Paper 3 + error check" },
+            { id: "d27-1", time: "Sun, Dec 27 • 11:00 AM – 3:00 PM", type: "mock", mockNum: 3, maxMarks: 80, subject: "Biology", title: "Revision + Mock Test: Biology (Mock 3)", focus: "Final 4-hr revision + Paper 3 + error check" },
+            { id: "d27-2", time: "Sun, Dec 27 • 3:30 PM – 7:30 PM", type: "mock", mockNum: 3, maxMarks: 100, subject: "Computer Applications", title: "Revision + Mock Test: Computer Apps (Mock 3)", focus: "Final 4-hr revision + Paper 3 + error check" },
+            { id: "d28-1", time: "Mon, Dec 28 • 6:00 PM – 10:00 PM", type: "mock", mockNum: 3, maxMarks: 80, subject: "History & Civics", title: "Revision + Mock Test: History & Civics (Mock 3)", focus: "Final 4-hr revision + Paper 3 + error check" },
+            { id: "d29-1", time: "Tue, Dec 29 • 3:30 PM – 7:30 PM", type: "mock", mockNum: 3, maxMarks: 80, subject: "Geography", title: "Revision + Mock Test: Geography (Mock 3)", focus: "Final 4-hr revision + Paper 3 + error check" },
+            { id: "d29-2", time: "Tue, Dec 29 • 8:00 PM – 11:00 PM", type: "mock", mockNum: 3, maxMarks: 80, subject: "English Language", title: "Revision + Mock Test: English Language (Mock 3)", focus: "Final revision + Paper 3 + error check" },
+            { id: "d30-1", time: "Wed, Dec 30 • 6:00 PM – 10:00 PM", type: "mock", mockNum: 3, maxMarks: 80, subject: "English Literature", title: "Revision + Mock Test: English Literature (Mock 3)", focus: "Final 4-hr revision + Paper 3 + error check" },
+            { id: "d31-1", time: "Thu, Dec 31 • 3:30 PM – 7:30 PM", type: "mock", mockNum: 3, maxMarks: 80, subject: "Hindi", title: "Revision + Mock Test: Hindi (Mock 3)", focus: "Final 4-hr revision + Paper 3 + error check" }
+          ]
+        }
+      ]
+    };
+
+    // =========================================================================
+    // 3. STATE MANAGEMENT & MULTI-TIMETABLE ENGINE
+    // =========================================================================
+    const STORE_KEY = "studypulse_universal_app_v1";
+    let appData = loadAppData();
+    let viewMode = "day";
+    let selectedDayId = null;
+    let typeFilter = "ALL";
+    let subjectFilter = "ALL";
+
+    function loadAppData() {
+      try {
+        const raw = localStorage.getItem(STORE_KEY);
+        if (raw) {
+          const parsed = JSON.parse(raw);
+          if (parsed && Array.isArray(parsed.profiles) && parsed.profiles.length > 0) {
+            return parsed;
+          }
+        }
+      } catch (e) {}
+      return {
+        activeProfileId: DEFAULT_ICSE_PROFILE.id,
+        profiles: [JSON.parse(JSON.stringify(DEFAULT_ICSE_PROFILE))],
+        progress: {
+          [DEFAULT_ICSE_PROFILE.id]: { completed: {}, scores: {}, notes: {}, customLogs: [] }
+        }
+      };
+    }
+
+    function saveAppData() {
+      localStorage.setItem(STORE_KEY, JSON.stringify(appData));
+      renderAll();
+    }
+
+    function getActiveProfile() {
+      return appData.profiles.find(p => p.id === appData.activeProfileId) || appData.profiles[0];
+    }
+
+    function getActiveProgress() {
+      const pid = getActiveProfile().id;
+      if (!appData.progress[pid]) {
+        appData.progress[pid] = { completed: {}, scores: {}, notes: {}, customLogs: [] };
+      }
+      return appData.progress[pid];
+    }
+
+    function showToast(msg) {
+      const toast = document.getElementById("toast");
+      document.getElementById("toast-msg").textContent = msg;
+      toast.classList.remove("hidden");
+      clearTimeout(window._toastTimer);
+      window._toastTimer = setTimeout(() => toast.classList.add("hidden"), 2800);
+    }
+
+    function switchProfile(profileId) {
+      appData.activeProfileId = profileId;
+      selectedDayId = null;
+      subjectFilter = "ALL";
+      typeFilter = "ALL";
+      document.getElementById("clear-subj-btn").classList.add("hidden");
+      saveAppData();
+      showToast("Switched to: " + getActiveProfile().name);
+    }
+
+    // =========================================================================
+    // 4. TASK INTERACTION HANDLERS
+    // =========================================================================
+    function toggleSlot(slotId) {
+      const prog = getActiveProgress();
+      if (prog.completed[slotId]) {
+        delete prog.completed[slotId];
+      } else {
+        prog.completed[slotId] = new Date().toISOString().slice(0, 10);
+      }
+      saveAppData();
+    }
+
+    function updateScore(slotId, val) {
+      const prog = getActiveProgress();
+      if (val.trim() === "") delete prog.scores[slotId];
+      else prog.scores[slotId] = val.trim();
+      localStorage.setItem(STORE_KEY, JSON.stringify(appData));
+      renderStats();
+      renderSubjectGrid();
+    }
+
+    function updateNote(slotId, val) {
+      const prog = getActiveProgress();
+      if (val.trim() === "") delete prog.notes[slotId];
+      else prog.notes[slotId] = val;
+      localStorage.setItem(STORE_KEY, JSON.stringify(appData));
+    }
+
+    function deleteSlot(dayId, slotId) {
+      const profile = getActiveProfile();
+      const day = profile.days.find(d => d.id === dayId);
+      if (day) {
+        day.slots = day.slots.filter(s => s.id !== slotId);
+        saveAppData();
+        showToast("Task slot removed.");
+      }
+    }
+
+    function addCustomLog(e) {
+      e.preventDefault();
+      const subj = document.getElementById("custom-log-subject").value;
+      const input = document.getElementById("custom-log-text");
+      const text = input.value.trim();
+      if (!text) return;
+      const prog = getActiveProgress();
+      prog.customLogs.unshift({
+        id: "log-" + Date.now(),
+        subject: subj,
+        text: text,
+        time: new Date().toLocaleString([], { month: "short", day: "numeric", hour: "2-digit", minute: "2-digit" })
+      });
+      input.value = "";
+      saveAppData();
+      showToast("Study log added!");
+    }
+
+    function deleteCustomLog(id) {
+      const prog = getActiveProgress();
+      prog.customLogs = prog.customLogs.filter(l => l.id !== id);
+      saveAppData();
+    }
+
+    // =========================================================================
+    // 5. FUTURE TIMETABLE UPDATE / AI JSON IMPORT ENGINE
+    // =========================================================================
+    function copyGeminiPrompt() {
+      const promptText = `Create a new study/activity timetable for my StudyPulse app. Output ONLY a valid JSON code block (no extra text inside the JSON) following this exact structure so I can paste it directly into my app:
+{
+  "name": "Timetable Title (e.g., Pre-Board Revision Jan 2027)",
+  "days": [
+    {
+      "date": "Mon, Jan 4",
+      "week": "Week 1",
+      "slots": [
+        {
+          "time": "2:00 PM – 3:30 PM",
+          "type": "bonus",
+          "subject": "Mathematics",
+          "title": "Optional Bonus Slot: Formula Drill",
+          "focus": "Trigonometry & Circles"
+        },
+        {
+          "time": "3:30 PM – 7:30 PM",
+          "type": "mock",
+          "mockNum": 1,
+          "maxMarks": 80,
+          "subject": "Physics",
+          "title": "Revision + Mock Test: Physics (Mock 1)",
+          "focus": "1.5 hr revision + 2 hr paper + 0.5 hr review"
+        },
+        {
+          "time": "5:00 PM – 6:00 PM",
+          "type": "blocked",
+          "subject": "Fixed Class",
+          "title": "English Class",
+          "focus": "Blocked"
+        }
+      ]
+    }
+  ]
+}
+Valid "type" values are: "study", "mock", "bonus", or "blocked".`;
+      navigator.clipboard?.writeText(promptText).then(() => {
+        showToast("Gemini prompt copied! Paste it in any future chat.");
+      }).catch(() => {
+        const ta = document.createElement("textarea");
+        ta.value = promptText;
+        document.body.appendChild(ta);
+        ta.select();
+        document.execCommand("copy");
+        document.body.removeChild(ta);
+        showToast("Gemini prompt copied!");
+      });
+    }
+
+    function importJsonSchedule(mode) {
+      const raw = document.getElementById("json-import-input").value.trim();
+      const errBox = document.getElementById("json-import-error");
+      errBox.classList.add("hidden");
+
+      try {
+        const cleaned = raw.replace(/^```json\s*/i, "").replace(/^```\s*/i, "").replace(/```$/i, "").trim();
+        const parsed = JSON.parse(cleaned);
+        if (!parsed || !Array.isArray(parsed.days) || parsed.days.length === 0) {
+          throw new Error("JSON must contain a 'days' array with at least one day.");
+        }
+
+        const normalizedDays = parsed.days.map((d, dIdx) => ({
+          id: d.id || `day-${Date.now()}-${dIdx}`,
+          date: d.date || `Day ${dIdx + 1}`,
+          week: d.week || "Schedule",
+          slots: (d.slots || []).map((s, sIdx) => ({
+            id: s.id || `slot-${Date.now()}-${dIdx}-${sIdx}`,
+            time: s.time || "Flexible",
+            type: ["study", "mock", "bonus", "blocked"].includes(s.type) ? s.type : "study",
+            mockNum: s.mockNum || null,
+            maxMarks: s.maxMarks || 80,
+            subject: s.subject || "General",
+            title: s.title || "Study Session",
+            focus: s.focus || ""
+          }))
+        }));
+
+        if (mode === "replace") {
+          const current = getActiveProfile();
+          current.name = parsed.name || current.name;
+          current.days = normalizedDays;
+          selectedDayId = normalizedDays[0].id;
+          saveAppData();
+          closeModals();
+          showToast("Current timetable updated!");
+        } else {
+          const newId = "plan-" + Date.now();
+          appData.profiles.push({
+            id: newId,
+            name: parsed.name || "Imported Timetable " + appData.profiles.length,
+            days: normalizedDays
+          });
+          appData.activeProfileId = newId;
+          appData.progress[newId] = { completed: {}, scores: {}, notes: {}, customLogs: [] };
+          selectedDayId = normalizedDays[0].id;
+          saveAppData();
+          closeModals();
+          showToast("New timetable profile created & activated!");
+        }
+        document.getElementById("json-import-input").value = "";
+      } catch (err) {
+        errBox.textContent = "Invalid JSON format: " + err.message;
+        errBox.classList.remove("hidden");
+      }
+    }
+
+    function createBlankProfile() {
+      const name = document.getElementById("new-plan-name").value.trim() || "Custom Study Plan";
+      const dayLabel = document.getElementById("new-plan-day").value.trim() || "Day 1";
+      const newId = "plan-" + Date.now();
+      appData.profiles.push({
+        id: newId,
+        name: name,
+        days: [{
+          id: "day-" + Date.now(),
+          date: dayLabel,
+          week: "Custom Schedule",
+          slots: [
+            { id: "s-" + Date.now(), time: "4:00 PM – 6:00 PM", type: "study", subject: "Subject 1", title: "First Revision Block", focus: "Click '+ Add Task Slot' to customize your schedule" }
+          ]
+        }]
+      });
+      appData.activeProfileId = newId;
+      appData.progress[newId] = { completed: {}, scores: {}, notes: {}, customLogs: [] };
+      selectedDayId = null;
+      saveAppData();
+      closeModals();
+      showToast("Created: " + name);
+    }
+
+    function handleAddSlot(e) {
+      e.preventDefault();
+      const dayStr = document.getElementById("slot-day-input").value.trim();
+      const timeStr = document.getElementById("slot-time-input").value.trim();
+      const typeVal = document.getElementById("slot-type-input").value;
+      const subjStr = document.getElementById("slot-subject-input").value.trim();
+      const marksVal = parseInt(document.getElementById("slot-marks-input").value, 10) || 80;
+      const titleStr = document.getElementById("slot-title-input").value.trim();
+      const focusStr = document.getElementById("slot-focus-input").value.trim();
+
+      const profile = getActiveProfile();
+      let dayObj = profile.days.find(d => d.date.toLowerCase() === dayStr.toLowerCase());
+      if (!dayObj) {
+        dayObj = { id: "day-" + Date.now(), date: dayStr, week: "Schedule", slots: [] };
+        profile.days.push(dayObj);
+      }
+
+      const existingMocks = dayObj.slots.filter(s => s.type === "mock" && s.subject === subjStr).length;
+      dayObj.slots.push({
+        id: "slot-" + Date.now(),
+        time: timeStr,
+        type: typeVal,
+        mockNum: typeVal === "mock" ? (existingMocks + 1) : null,
+        maxMarks: marksVal,
+        subject: subjStr,
+        title: titleStr,
+        focus: focusStr
+      });
+
+      selectedDayId = dayObj.id;
+      saveAppData();
+      closeModals();
+      e.target.reset();
+      showToast("Added slot to " + dayObj.date);
+    }
+
+    function deleteCurrentProfile() {
+      if (appData.profiles.length <= 1) {
+        showToast("You must keep at least one timetable profile.");
+        return;
+      }
+      const current = getActiveProfile();
+      appData.profiles = appData.profiles.filter(p => p.id !== current.id);
+      delete appData.progress[current.id];
+      appData.activeProfileId = appData.profiles[0].id;
+      selectedDayId = null;
+      saveAppData();
+      closeModals();
+      showToast("Deleted timetable.");
+    }
+
+    function restoreDefaultICSE() {
+      const exists = appData.profiles.find(p => p.id === DEFAULT_ICSE_PROFILE.id);
+      if (exists) {
+        Object.assign(exists, JSON.parse(JSON.stringify(DEFAULT_ICSE_PROFILE)));
+      } else {
+        appData.profiles.unshift(JSON.parse(JSON.stringify(DEFAULT_ICSE_PROFILE)));
+      }
+      appData.activeProfileId = DEFAULT_ICSE_PROFILE.id;
+      selectedDayId = null;
+      saveAppData();
+      closeModals();
+      showToast("Default ICSE Class 10 plan restored!");
+    }
+
+    function exportAllData() {
+      const blob = new Blob([JSON.stringify(appData, null, 2)], { type: "application/json" });
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement("a");
+      a.href = url;
+      a.download = `StudyPulse_Backup_${new Date().toISOString().slice(0, 10)}.json`;
+      a.click();
+      URL.revokeObjectURL(url);
+      showToast("Backup downloaded!");
+    }
+
+    function importAllData(event) {
+      const file = event.target.files[0];
+      if (!file) return;
+      const reader = new FileReader();
+      reader.onload = function(e) {
+        try {
+          const parsed = JSON.parse(e.target.result);
+          if (parsed && Array.isArray(parsed.profiles)) {
+            appData = parsed;
+            selectedDayId = null;
+            saveAppData();
+            closeModals();
+            showToast("Backup restored successfully!");
+          }
+        } catch (err) {
+          showToast("Invalid backup JSON file.");
+        }
+      };
+      reader.readAsText(file);
+    }
+
+    function downloadStandaloneHtml() {
+      const htmlContent = "<!DOCTYPE html>\n" + document.documentElement.outerHTML;
+      const blob = new Blob([htmlContent], { type: "text/html;charset=utf-8" });
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement("a");
+      a.href = url;
+      a.download = "StudyPulse_Android_App.html";
+      document.body.appendChild(a);
+      a.click();
+      document.body.removeChild(a);
+      setTimeout(() => URL.revokeObjectURL(url), 1000);
+      showToast("Downloading StudyPulse_Android_App.html to your device!");
+    }
+
+    // =========================================================================
+    // 5B. REAL-TIME SCHEDULE & TIMER NOTIFICATION ENGINE
+    // =========================================================================
+    let notificationsEnabled = localStorage.getItem("studypulse_notifs") === "on";
+    const notifiedKeys = new Set();
+
+    function updateNotifUI() {
+      const dot = document.getElementById("notif-dot");
+      const label = document.getElementById("notif-btn-label");
+      const btn = document.getElementById("notif-toggle-btn");
+      if (!dot || !btn) return;
+      if (notificationsEnabled) {
+        dot.className = "w-2 h-2 rounded-full bg-emerald-400 animate-pulse";
+        if (label) label.textContent = "Alerts On";
+        btn.className = "px-2.5 sm:px-3 py-2 text-xs font-bold bg-emerald-950/60 hover:bg-emerald-900/60 text-emerald-300 border border-emerald-500/40 rounded-xl transition flex items-center gap-1.5 cursor-pointer";
+      } else {
+        dot.className = "w-2 h-2 rounded-full bg-slate-500";
+        if (label) label.textContent = "Alerts Off";
+        btn.className = "px-2.5 sm:px-3 py-2 text-xs font-bold bg-slate-800 hover:bg-slate-700 text-slate-200 border border-slate-700 rounded-xl transition flex items-center gap-1.5 cursor-pointer";
+      }
+    }
+
+    async function toggleNotifications() {
+      if (!notificationsEnabled) {
+        if ("Notification" in window && Notification.permission !== "granted") {
+          try {
+            const perm = await Notification.requestPermission();
+            if (perm !== "granted") {
+              showToast("Browser blocked pop-up notifications; in-app audio & banner alerts enabled!");
+            }
+          } catch (e) {}
+        }
+        notificationsEnabled = true;
+        localStorage.setItem("studypulse_notifs", "on");
+        updateNotifUI();
+        triggerStudyAlert("StudyPulse Alerts Activated", "You will receive notifications when study slots start, 10 mins before they end, and when timers finish.");
+      } else {
+        notificationsEnabled = false;
+        localStorage.setItem("studypulse_notifs", "off");
+        updateNotifUI();
+        showToast("Notifications turned off.");
+      }
+    }
+
+    function sendTestNotification() {
+      notificationsEnabled = true;
+      localStorage.setItem("studypulse_notifs", "on");
+      updateNotifUI();
+      if ("Notification" in window && Notification.permission === "default") {
+        Notification.requestPermission().catch(() => {});
+      }
+      triggerStudyAlert("StudyPulse Reminder Test", "Time to focus! Your ICSE study & mock alerts are working properly.");
+    }
+
+    function triggerStudyAlert(title, body) {
+      playBeep();
+      if ("vibrate" in navigator) {
+        try { navigator.vibrate([250, 120, 250]); } catch (e) {}
+      }
+      showToast(`🔔 ${title}: ${body}`);
+      if ("Notification" in window && Notification.permission === "granted") {
+        try {
+          new Notification(title, { body: body, tag: title });
+        } catch (e) {}
+      }
+    }
+
+    function parseSlotRange(timeStr) {
+      const matches = [...timeStr.matchAll(/(\d{1,2}):(\d{2})\s*(AM|PM)/gi)];
+      if (matches.length < 2) return null;
+      const toMins = (m) => {
+        let h = parseInt(m[1], 10);
+        const min = parseInt(m[2], 10);
+        const mer = m[3].toUpperCase();
+        if (mer === "PM" && h !== 12) h += 12;
+        if (mer === "AM" && h === 12) h = 0;
+        return h * 60 + min;
+      };
+      const start = toMins(matches[0]);
+      let end = toMins(matches[1]);
+      if (end <= start) end += 1440;
+      return { start, end };
+    }
+
+    function checkScheduleNotifications() {
+      const now = new Date();
+      const clockEl = document.getElementById("live-clock-text");
+      if (clockEl) {
+        clockEl.textContent = now.toLocaleTimeString([], { hour: "2-digit", minute: "2-digit", second: "2-digit" });
+      }
+
+      const monthNames = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"];
+      const todayToken = `${monthNames[now.getMonth()]} ${now.getDate()}`;
+      const profile = getActiveProfile();
+      const todayDay = profile.days.find(d => d.date.includes(todayToken)) || profile.days[0];
+      const nextEl = document.getElementById("live-next-slot");
+
+      if (!todayDay || !nextEl) return;
+
+      const curMins = now.getHours() * 60 + now.getMinutes();
+      const dateKey = now.toISOString().slice(0, 10);
+      let statusText = `Schedule (${todayDay.date}): All slots done for today`;
+
+      for (const slot of todayDay.slots) {
+        const range = parseSlotRange(slot.time);
+        if (!range) continue;
+
+        if (curMins >= range.start && curMins < range.end) {
+          const left = range.end - curMins;
+          statusText = `Now (${todayDay.date}): ${slot.title} • ${left}m left`;
+          if (notificationsEnabled) {
+            const startKey = `${dateKey}-${slot.id}-start`;
+            if (curMins === range.start && !notifiedKeys.has(startKey)) {
+              notifiedKeys.add(startKey);
+              triggerStudyAlert(`Starting Now: ${slot.title}`, `${slot.time} — ${slot.focus || slot.subject}`);
+            }
+            const warnKey = `${dateKey}-${slot.id}-10m`;
+            if (left === 10 && !notifiedKeys.has(warnKey)) {
+              notifiedKeys.add(warnKey);
+              triggerStudyAlert(`10 Mins Left: ${slot.title}`, "Wrap up your current questions and prepare for the next block!");
+            }
+          }
+          break;
+        } else if (curMins < range.start) {
+          const inMins = range.start - curMins;
+          statusText = `Up Next (${todayDay.date}): ${slot.title} in ${inMins}m (${slot.time.split("–")[0].trim()})`;
+          if (notificationsEnabled && inMins === 5) {
+            const preKey = `${dateKey}-${slot.id}-pre5`;
+            if (!notifiedKeys.has(preKey)) {
+              notifiedKeys.add(preKey);
+              triggerStudyAlert(`Starting in 5 Mins: ${slot.title}`, `${slot.time} — Get your books/paper ready!`);
+            }
+          }
+          break;
+        }
+      }
+      nextEl.textContent = statusText;
+    }
+
+    setInterval(checkScheduleNotifications, 5000);
+
+    // =========================================================================
+    // 6. BUILT-IN EXAM & FOCUS COUNTDOWN TIMER
+    // =========================================================================
+    let timerSeconds = 7200;
+    let timerInterval = null;
+
+    function formatTime(sec) {
+      const h = Math.floor(sec / 3600);
+      const m = Math.floor((sec % 3600) / 60);
+      const s = sec % 60;
+      return [h, m, s].map(v => String(v).padStart(2, "0")).join(":");
+    }
+
+    function setTimerPreset(mins) {
+      clearInterval(timerInterval);
+      timerInterval = null;
+      timerSeconds = mins * 60;
+      document.getElementById("timer-display").textContent = formatTime(timerSeconds);
+      document.getElementById("timer-display").classList.remove("timer-running", "text-amber-400");
+      document.getElementById("timer-toggle-btn").textContent = "Start";
+      const labels = {
+        25: "Preset: 25-Min Pomodoro Sprint",
+        90: "Preset: 90-Min Rapid Syllabus Revision",
+        120: "Preset: 2-Hour ICSE Board Paper Simulation",
+        240: "Preset: 4-Hour Full Revision + Mock Block"
+      };
+      document.getElementById("timer-label").textContent = labels[mins] || `Preset: ${mins} Minutes`;
+    }
+
+    function toggleTimer() {
+      const btn = document.getElementById("timer-toggle-btn");
+      const disp = document.getElementById("timer-display");
+      if (timerInterval) {
+        clearInterval(timerInterval);
+        timerInterval = null;
+        btn.textContent = "Resume";
+        disp.classList.remove("timer-running");
+      } else {
+        if (timerSeconds <= 0) timerSeconds = 7200;
+        btn.textContent = "Pause";
+        disp.classList.add("timer-running", "text-amber-400");
+        timerInterval = setInterval(() => {
+          if (timerSeconds > 0) {
+            timerSeconds--;
+            disp.textContent = formatTime(timerSeconds);
+          } else {
+            clearInterval(timerInterval);
+            timerInterval = null;
+            btn.textContent = "Start";
+            disp.classList.remove("timer-running");
+            triggerStudyAlert("Exam / Study Timer Finished!", "Time's up! Review your answers and log your score in StudyPulse.");
+          }
+        }, 1000);
+      }
+    }
+
+    function resetTimer() {
+      setTimerPreset(120);
+    }
+
+    function playBeep() {
+      try {
+        const ctx = new (window.AudioContext || window.webkitAudioContext)();
+        const osc = ctx.createOscillator();
+        const gain = ctx.createGain();
+        osc.connect(gain);
+        gain.connect(ctx.destination);
+        osc.frequency.value = 660;
+        gain.gain.setValueAtTime(0.2, ctx.currentTime);
+        osc.start();
+        osc.stop(ctx.currentTime + 0.5);
+      } catch (e) {}
+    }
+
+    // =========================================================================
+    // 7. MODAL & FILTER NAVIGATION HELPERS
+    // =========================================================================
+    function openModal(modalId) {
+      document.getElementById("modal-backdrop").classList.remove("hidden");
+      document.querySelectorAll(".modal-box").forEach(m => m.classList.add("hidden"));
+      document.getElementById(modalId).classList.remove("hidden");
+
+      if (modalId === "add-slot-modal") {
+        const dl = document.getElementById("existing-days-list");
+        dl.innerHTML = getActiveProfile().days.map(d => `<option value="${d.date}">`).join("");
+        const activeDay = getActiveProfile().days.find(d => d.id === selectedDayId);
+        if (activeDay) document.getElementById("slot-day-input").value = activeDay.date;
+      }
+    }
+
+    function closeModals() {
+      document.getElementById("modal-backdrop").classList.add("hidden");
+      document.querySelectorAll(".modal-box").forEach(m => m.classList.add("hidden"));
+    }
+
+    function switchImportTab(tab) {
+      document.querySelectorAll(".itab-btn").forEach(b => {
+        b.className = "itab-btn px-3 py-1.5 rounded-lg bg-slate-800 text-slate-300 cursor-pointer";
+      });
+      document.getElementById("itab-" + tab).className = "itab-btn px-3 py-1.5 rounded-lg bg-amber-500 text-slate-950 cursor-pointer";
+      document.querySelectorAll(".ipanel").forEach(p => p.classList.add("hidden"));
+      document.getElementById("ipanel-" + tab).classList.remove("hidden");
+    }
+
+    function setViewMode(mode) {
+      viewMode = mode;
+      document.getElementById("btn-mode-day").className = mode === "day"
+        ? "px-3.5 py-1.5 text-xs font-bold rounded-lg bg-amber-500 text-slate-950 transition cursor-pointer"
+        : "px-3.5 py-1.5 text-xs font-bold rounded-lg text-slate-400 hover:text-white transition cursor-pointer";
+      document.getElementById("btn-mode-all").className = mode === "all"
+        ? "px-3.5 py-1.5 text-xs font-bold rounded-lg bg-amber-500 text-slate-950 transition cursor-pointer"
+        : "px-3.5 py-1.5 text-xs font-bold rounded-lg text-slate-400 hover:text-white transition cursor-pointer";
+      document.getElementById("day-strip-container").style.display = mode === "day" ? "block" : "none";
+      renderSchedule();
+    }
+
+    function setTypeFilter(t) {
+      typeFilter = t;
+      document.querySelectorAll(".type-chip").forEach(btn => {
+        btn.className = btn.dataset.type === t
+          ? "type-chip px-2.5 py-1.5 rounded-lg font-bold bg-amber-500 text-slate-950 cursor-pointer"
+          : "type-chip px-2.5 py-1.5 rounded-lg font-semibold bg-slate-800 text-slate-300 hover:bg-slate-700 cursor-pointer";
+      });
+      renderSchedule();
+    }
+
+    function setSubjectFilter(subj) {
+      subjectFilter = (subjectFilter === subj) ? "ALL" : subj;
+      document.getElementById("clear-subj-btn").classList.toggle("hidden", subjectFilter === "ALL");
+      if (subjectFilter !== "ALL" && viewMode === "day") {
+        setViewMode("all");
+      }
+      renderSubjectGrid();
+      renderSchedule();
+    }
+
+    function scrollToSection(id) {
+      document.getElementById(id)?.scrollIntoView({ behavior: "smooth" });
+    }
+
+    // =========================================================================
+    // 8. RENDER ENGINE
+    // =========================================================================
+    function renderProfileSwitcher() {
+      const sel = document.getElementById("profile-switcher");
+      sel.innerHTML = appData.profiles.map(p =>
+        `<option value="${p.id}" ${p.id === appData.activeProfileId ? "selected" : ""}>${p.name}</option>`
+      ).join("");
+    }
+
+    function renderStats() {
+      const profile = getActiveProfile();
+      const prog = getActiveProgress();
+
+      let total = 0, done = 0;
+      let mTotal = 0, mDone = 0;
+      let sTotal = 0, sDone = 0;
+      let bTotal = 0, bDone = 0;
+      let scoreSum = 0, scoreCount = 0;
+      const activeDates = new Set();
+
+      profile.days.forEach(d => d.slots.forEach(s => {
+        if (s.type === "blocked") return;
+        total++;
+        const isDone = !!prog.completed[s.id];
+        if (isDone) {
+          done++;
+          if (typeof prog.completed[s.id] === "string") activeDates.add(prog.completed[s.id]);
+        }
+        if (s.type === "mock") {
+          mTotal++;
+          if (isDone) mDone++;
+          if (prog.scores[s.id]) {
+            const num = parseFloat(prog.scores[s.id]);
+            const max = s.maxMarks || 80;
+            if (!isNaN(num) && max > 0) {
+              scoreSum += (num / max) * 100;
+              scoreCount++;
+            }
+          }
+        } else if (s.type === "study") {
+          sTotal++;
+          if (isDone) sDone++;
+        } else if (s.type === "bonus") {
+          bTotal++;
+          if (isDone) bDone++;
+        }
+      }));
+
+      const pct = (a, b) => b ? Math.round((a / b) * 100) : 0;
+
+      document.getElementById("stat-overall-count").textContent = `${done}/${total}`;
+      document.getElementById("stat-overall-pct").textContent = `${pct(done, total)}%`;
+      document.getElementById("stat-overall-bar").style.width = `${pct(done, total)}%`;
+
+      document.getElementById("stat-mock-count").textContent = `${mDone}/${mTotal}`;
+      document.getElementById("stat-mock-pct").textContent = `${pct(mDone, mTotal)}%`;
+      document.getElementById("stat-mock-bar").style.width = `${pct(mDone, mTotal)}%`;
+      document.getElementById("stat-mock-avg").textContent = scoreCount > 0
+        ? `Avg: ${Math.round(scoreSum / scoreCount)}% (${scoreCount} scored)`
+        : "Avg: —";
+
+      document.getElementById("stat-study-count").textContent = `${sDone}/${sTotal}`;
+      document.getElementById("stat-study-pct").textContent = `${pct(sDone, sTotal)}%`;
+      document.getElementById("stat-study-bar").style.width = `${pct(sDone, sTotal)}%`;
+
+      document.getElementById("stat-bonus-count").textContent = `${bDone}/${bTotal}`;
+      document.getElementById("stat-bonus-bar").style.width = `${pct(bDone, bTotal)}%`;
+      document.getElementById("stat-streak").textContent = activeDates.size;
+    }
+
+    function renderSubjectGrid() {
+      const profile = getActiveProfile();
+      const prog = getActiveProgress();
+      const map = new Map();
+
+      profile.days.forEach(d => d.slots.forEach(s => {
+        if (s.type === "blocked") return;
+        if (!map.has(s.subject)) {
+          map.set(s.subject, { subject: s.subject, total: 0, done: 0, mocks: [] });
+        }
+        const item = map.get(s.subject);
+        item.total++;
+        if (prog.completed[s.id]) item.done++;
+        if (s.type === "mock") {
+          item.mocks.push({
+            num: s.mockNum || (item.mocks.length + 1),
+            done: !!prog.completed[s.id],
+            score: prog.scores[s.id] || null,
+            max: s.maxMarks || 80
+          });
+        }
+      }));
+
+      const grid = document.getElementById("subject-grid");
+      const subjects = Array.from(map.values());
+
+      if (!subjects.length) {
+        grid.innerHTML = `<div class="col-span-full text-xs text-slate-500">No subjects added yet.</div>`;
+        return;
+      }
+
+      grid.innerHTML = subjects.map(sub => {
+        const isSelected = subjectFilter === sub.subject;
+        const pct = sub.total ? Math.round((sub.done / sub.total) * 100) : 0;
+        const mockBadges = sub.mocks.length
+          ? sub.mocks.map(m => {
+              const cls = m.done
+                ? "bg-emerald-500/20 text-emerald-300 border-emerald-500/40"
+                : "bg-slate-800 text-slate-400 border-slate-700";
+              const label = m.score ? `M${m.num}: ${m.score}/${m.max}` : `M${m.num}`;
+              return `<span class="px-1.5 py-0.5 text-[10px] font-bold rounded border ${cls}">${label}</span>`;
+            }).join("")
+          : `<span class="text-[10px] text-slate-500">No mocks scheduled</span>`;
+
+        return `
+          <div onclick="setSubjectFilter('${sub.subject.replace(/'/g, "\\'")}')"
+               class="p-3 rounded-xl border transition cursor-pointer flex flex-col justify-between ${isSelected ? "bg-amber-500/15 border-amber-400 shadow-md" : "bg-slate-950/80 border-slate-800 hover:border-slate-600"}">
+            <div>
+              <div class="flex items-center justify-between gap-1">
+                <span class="text-xs font-extrabold text-white truncate">${sub.subject}</span>
+                <span class="text-[11px] font-bold ${pct === 100 ? "text-emerald-400" : "text-amber-400"}">${pct}%</span>
+              </div>
+              <div class="w-full bg-slate-800 h-1 rounded-full mt-1.5 overflow-hidden">
+                <div class="h-full ${pct === 100 ? "bg-emerald-500" : "bg-amber-500"}" style="width:${pct}%"></div>
+              </div>
+            </div>
+            <div class="mt-2.5 flex flex-wrap gap-1">
+              ${mockBadges}
+            </div>
+          </div>
+        `;
+      }).join("");
+
+      const logSel = document.getElementById("custom-log-subject");
+      if (logSel) {
+        const prev = logSel.value;
+        logSel.innerHTML = subjects.map(s => `<option value="${s.subject}">${s.subject}</option>`).join("")
+          + `<option value="General">General / Mixed</option>`;
+        if (prev) logSel.value = prev;
+      }
+    }
+
+    function renderDayStrip() {
+      const profile = getActiveProfile();
+      const prog = getActiveProgress();
+      const strip = document.getElementById("day-strip");
+
+      if (!profile.days.length) {
+        strip.innerHTML = `<span class="text-xs text-slate-500">No days available.</span>`;
+        return;
+      }
+
+      if (!selectedDayId || !profile.days.some(d => d.id === selectedDayId)) {
+        selectedDayId = profile.days[0].id;
+      }
+
+      strip.innerHTML = profile.days.map(d => {
+        const active = d.id === selectedDayId;
+        const actionable = d.slots.filter(s => s.type !== "blocked");
+        const doneCount = actionable.filter(s => prog.completed[s.id]).length;
+        const allDone = actionable.length > 0 && doneCount === actionable.length;
+
+        return `
+          <button onclick="selectedDayId='${d.id}'; renderDayStrip(); renderSchedule();"
+                  class="shrink-0 px-3 py-2 rounded-xl border text-left transition cursor-pointer ${active ? "bg-amber-500 text-slate-950 border-amber-400 font-extrabold shadow" : "bg-slate-950 text-slate-300 border-slate-800 hover:border-slate-600"}">
+            <div class="text-xs font-bold whitespace-nowrap">${d.date}</div>
+            <div class="text-[10px] mt-0.5 ${active ? "text-slate-900 font-bold" : (allDone ? "text-emerald-400" : "text-slate-500")}">
+              ${doneCount}/${actionable.length} done ${allDone ? "✓" : ""}
+            </div>
+          </button>
+        `;
+      }).join("");
+    }
+
+    function renderSchedule() {
+      const profile = getActiveProfile();
+      const prog = getActiveProgress();
+      const container = document.getElementById("schedule-list");
+      const query = (document.getElementById("search-input")?.value || "").trim().toLowerCase();
+
+      const daysToRender = viewMode === "day"
+        ? profile.days.filter(d => d.id === selectedDayId)
+        : profile.days;
+
+      if (!daysToRender.length) {
+        container.innerHTML = `<div class="bg-slate-900/90 border border-slate-800 rounded-2xl p-8 text-center text-sm text-slate-400">No schedule days found. Click "+ Add Task Slot" or "Update / New Timetable".</div>`;
+        return;
+      }
+
+      const htmlBlocks = daysToRender.map(day => {
+        const filteredSlots = day.slots.filter(s => {
+          if (subjectFilter !== "ALL" && s.subject !== subjectFilter) return false;
+          if (typeFilter === "pending" && (s.type === "blocked" || prog.completed[s.id])) return false;
+          if (["mock", "study", "bonus"].includes(typeFilter) && s.type !== typeFilter) return false;
+          if (query) {
+            const hay = `${s.subject} ${s.title} ${s.focus || ""}`.toLowerCase();
+            if (!hay.includes(query)) return false;
+          }
+          return true;
+        });
+
+        if (!filteredSlots.length) return "";
+
+        const actionable = day.slots.filter(s => s.type !== "blocked");
+        const doneCount = actionable.filter(s => prog.completed[s.id]).length;
+
+        const slotsHtml = filteredSlots.map(s => {
+          const isBlocked = s.type === "blocked";
+          const isDone = !!prog.completed[s.id];
+          const scoreVal = prog.scores[s.id] || "";
+          const noteVal = prog.notes[s.id] || "";
+
+          let badgeHtml = "";
+          let cardStyle = "bg-slate-950/90 border-slate-800";
+          if (isBlocked) {
+            badgeHtml = `<span class="px-2 py-0.5 text-[10px] font-bold uppercase bg-slate-800 text-slate-400 rounded">Blocked</span>`;
+            cardStyle = "bg-slate-950/40 border-slate-800/60 opacity-75";
+          } else if (s.type === "mock") {
+            badgeHtml = `<span class="px-2 py-0.5 text-[10px] font-extrabold uppercase bg-sky-500/20 text-sky-300 border border-sky-500/30 rounded">4-Hr Mock #${s.mockNum || 1}</span>`;
+            cardStyle = isDone ? "bg-emerald-950/20 border-emerald-500/40" : "bg-sky-950/15 border-sky-500/30";
+          } else if (s.type === "bonus") {
+            badgeHtml = `<span class="px-2 py-0.5 text-[10px] font-extrabold uppercase bg-amber-500/20 text-amber-300 border border-amber-500/30 rounded">Bonus Drill</span>`;
+            cardStyle = isDone ? "bg-emerald-950/20 border-emerald-500/40" : "bg-amber-950/10 border-amber-500/25";
+          } else {
+            badgeHtml = `<span class="px-2 py-0.5 text-[10px] font-bold uppercase bg-purple-500/15 text-purple-300 border border-purple-500/30 rounded">Revision</span>`;
+            if (isDone) cardStyle = "bg-emerald-950/20 border-emerald-500/40";
+          }
+
+          return `
+            <div class="print-card p-3.5 sm:p-4 rounded-xl border ${cardStyle} transition flex flex-col gap-2.5">
+              <div class="flex items-start justify-between gap-3">
+                <div class="flex items-start gap-3 min-w-0">
+                  ${isBlocked ? `
+                    <div class="mt-0.5 w-5 h-5 rounded-md border border-slate-700 bg-slate-900 flex items-center justify-center text-slate-500 text-xs shrink-0">—</div>
+                  ` : `
+                    <input type="checkbox" ${isDone ? "checked" : ""} onchange="toggleSlot('${s.id}')"
+                           aria-label="Mark ${s.title} complete"
+                           class="mt-0.5 w-5 h-5 rounded-md accent-amber-500 cursor-pointer shrink-0" />
+                  `}
+                  <div class="min-w-0">
+                    <div class="flex flex-wrap items-center gap-2">
+                      <span class="text-xs font-mono font-bold text-amber-400">${s.time}</span>
+                      ${badgeHtml}
+                      <span class="text-[11px] font-semibold text-slate-400">• ${s.subject}</span>
+                    </div>
+                    <h4 class="print-text-dark text-sm font-extrabold mt-1 ${isDone ? "line-through text-slate-400" : "text-white"}">${s.title}</h4>
+                    ${s.focus ? `<p class="text-xs text-slate-400 mt-0.5 leading-relaxed">${s.focus}</p>` : ""}
+                  </div>
+                </div>
+                <button onclick="deleteSlot('${day.id}', '${s.id}')" title="Remove Slot" class="no-print text-slate-600 hover:text-rose-400 text-xs px-1.5 py-1 rounded cursor-pointer shrink-0">✕</button>
+              </div>
+
+              ${!isBlocked ? `
+                <div class="no-print pl-8 flex flex-col sm:flex-row gap-2">
+                  ${s.type === "mock" ? `
+                    <div class="flex items-center gap-1.5 shrink-0">
+                      <label class="text-[11px] font-bold text-slate-400">Score:</label>
+                      <input type="number" min="0" max="${s.maxMarks || 100}" value="${scoreVal}"
+                             oninput="updateScore('${s.id}', this.value)"
+                             placeholder="--"
+                             class="w-16 bg-slate-900 border border-slate-700 rounded-lg px-2 py-1 text-xs font-bold text-emerald-300 focus:outline-none focus:border-amber-500" />
+                      <span class="text-[11px] text-slate-500">/ ${s.maxMarks || 80}</span>
+                    </div>
+                  ` : ""}
+                  <input type="text" value="${noteVal.replace(/"/g, "&quot;")}"
+                         oninput="updateNote('${s.id}', this.value)"
+                         placeholder="Add quick revision note, mistake log, or chapter reminder..."
+                         class="flex-1 bg-slate-900/90 border border-slate-800 rounded-lg px-2.5 py-1 text-xs text-slate-200 placeholder-slate-600 focus:outline-none focus:border-amber-500" />
+                </div>
+              ` : ""}
+            </div>
+          `;
+        }).join("");
+
+        return `
+          <div class="bg-slate-900/90 border border-slate-800 rounded-2xl p-4 sm:p-5 space-y-3">
+            <div class="flex flex-wrap items-center justify-between gap-2 border-b border-slate-800 pb-3">
+              <div>
+                <span class="text-[10px] font-bold uppercase tracking-wider text-amber-400">${day.week || "Study Schedule"}</span>
+                <h3 class="print-text-dark text-base sm:text-lg font-extrabold text-white">${day.date}</h3>
+              </div>
+              <span class="px-2.5 py-1 text-xs font-bold rounded-lg bg-slate-950 border border-slate-800 text-slate-300">
+                ${doneCount} / ${actionable.length} Completed
+              </span>
+            </div>
+            <div class="space-y-2.5">
+              ${slotsHtml}
+            </div>
+          </div>
+        `;
+      }).filter(Boolean);
+
+      container.innerHTML = htmlBlocks.length
+        ? htmlBlocks.join("")
+        : `<div class="bg-slate-900/90 border border-slate-800 rounded-2xl p-8 text-center text-sm text-slate-400">No tasks match your current filter.</div>`;
+    }
+
+    function renderCustomLogs() {
+      const prog = getActiveProgress();
+      const box = document.getElementById("custom-logs-container");
+      if (!prog.customLogs || !prog.customLogs.length) {
+        box.innerHTML = `<p class="text-xs text-slate-500 italic">No extra self-study logs recorded yet.</p>`;
+        return;
+      }
+      box.innerHTML = prog.customLogs.map(item => `
+        <div class="flex items-center justify-between gap-3 bg-slate-950 border border-slate-800 rounded-xl px-3.5 py-2.5 text-xs">
+          <div class="min-w-0">
+            <span class="px-2 py-0.5 text-[10px] font-bold bg-amber-500/15 text-amber-400 rounded mr-2">${item.subject}</span>
+            <span class="text-slate-200 font-medium">${item.text}</span>
+            <span class="text-[10px] text-slate-500 ml-2">(${item.time})</span>
+          </div>
+          <button onclick="deleteCustomLog('${item.id}')" class="text-slate-500 hover:text-rose-400 cursor-pointer shrink-0">✕</button>
+        </div>
+      `).join("");
+    }
+
+    function renderAll() {
+      updateNotifUI();
+      checkScheduleNotifications();
+      renderProfileSwitcher();
+      renderStats();
+      renderSubjectGrid();
+      renderDayStrip();
+      renderSchedule();
+      renderCustomLogs();
+    }
+
+    if (document.readyState === "loading") {
+      document.addEventListener("DOMContentLoaded", renderAll);
+    } else {
+      renderAll();
+    }
+  </script>
+</body>
+</html>
+```
